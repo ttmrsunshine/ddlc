@@ -87,6 +87,43 @@
                 background: #bb5599; color: #fff;
             }
 
+            #ddlcFiles, #ddlcExit {
+                display: none;
+                position: fixed;
+                inset: 0;
+                z-index: 30;
+                align-items: center;
+                justify-content: center;
+                background: rgba(0,0,0,.6);
+                font-family: sans-serif;
+            }
+            #ddlcFiles .panel {
+                background: #fff0f7;
+                border: 3px solid #ffbde1;
+                border-radius: 10px;
+                padding: 14px 18px;
+                width: min(560px, 92vw);
+                max-height: 80vh;
+                overflow-y: auto;
+                color: #333;
+            }
+            #ddlcFiles h2 { color: #b5457d; margin: 0 0 6px; font-size: 20px; }
+            #ddlcFiles p { color: #555; font-size: 13px; margin: 0 0 10px; }
+            #ddlcFileList { list-style: none; padding: 0; margin: 0 0 12px; }
+            #ddlcFileList li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #ffd6ec; }
+            #ddlcFileList li span { flex: 1; font-family: monospace; font-size: 16px; word-break: break-all; }
+            #ddlcFileList li.empty { color: #888; }
+            #ddlcFiles button { font-size: 15px; padding: 8px 12px; border-radius: 6px; border: 0; background: #bb5599; color: #fff; }
+            #ddlcFiles button.danger { background: #c0392b; }
+            #ddlcExit { background: #000; color: #fff; text-align: center; flex-direction: column; cursor: pointer; }
+            #ddlcExit h2 { font-size: clamp(1.4rem, 4vw, 2.4rem); margin: 0 0 10px; }
+            #ddlcExit p { color: #aaa; }
+            #ddlcFps {
+                display: none; position: fixed; right: 8px; top: calc(env(safe-area-inset-top) + 6px);
+                z-index: 25; background: rgba(0,0,0,.6); color: #0f0; font: 14px monospace; padding: 3px 7px; border-radius: 4px;
+                pointer-events: none;
+            }
+
             #inputButtons {
                 display: flex;
                 gap: 10px;
@@ -346,9 +383,18 @@
                 <a href="javascript:FSDownload('/log.txt', 'text/plain');">Download Log</a>
                 <a href="javascript:ddlcFullscreen();">Vollbild</a>
                 <a href="javascript:ddlcPreloadAll();">Offline-Download (alles)</a>
-                <a href="javascript:ddlcSetQuality(0);">Qualität: Auto (empfohlen)</a>
-                <a href="javascript:ddlcSetQuality(1);">Qualität: Schnell</a>
-                <a href="javascript:ddlcSetQuality(2);">Qualität: Max (Retina)</a>
+                <a href="javascript:ddlcShowFiles();">📁 Spielordner (characters)</a>
+                <a href="javascript:ddlcToggleFps();">FPS-Anzeige an/aus</a>
+                <a href="javascript:ddlcSetFps(20);">Bildrate: 20 FPS (max. Akku)</a>
+                <a href="javascript:ddlcSetFps(30);">Bildrate: 30 FPS (empfohlen)</a>
+                <a href="javascript:ddlcSetFps(60);">Bildrate: 60 FPS</a>
+                <a href="javascript:ddlcSetSaver(true);">Akku-Sparmodus an</a>
+                <a href="javascript:ddlcSetSaver(false);">Akku-Sparmodus aus</a>
+                <a href="javascript:ddlcSetQuality(1);">Auflösung: Schnell</a>
+                <a href="javascript:ddlcSetQuality(0);">Auflösung: Auto</a>
+                <a href="javascript:ddlcSetQuality(2);">Auflösung: Max (Retina)</a>
+                <a href="javascript:ddlcResetAll();">Alles zurücksetzen</a>
+                <p id="ddlcSettingsInfo" style="text-align:center;font-size:13px;margin:4px 0"></p>
                 <p style="text-align: center;">Powered by Ren'Py.</p>
             </div>
         </div>
@@ -371,6 +417,19 @@
                 </div>
             </form>
         </div>
+        <div id="ddlcFiles">
+            <div class="panel">
+                <h2>📁 DDLC-Spielordner</h2>
+                <p>Hier liegen die Charakter-Dateien des Spiels (wie im echten Spielordner). Löschen wirkt sofort und bleibt auch nach einem Neustart gelöscht.</p>
+                <ul id="ddlcFileList"></ul>
+                <button onclick="ddlcHideFiles()">Schließen</button>
+            </div>
+        </div>
+        <div id="ddlcExit">
+            <h2>Das Spiel wurde beendet.</h2>
+            <p>Tippe, um es neu zu starten.</p>
+        </div>
+        <div id="ddlcFps"></div>
     </body>
 
     </html>

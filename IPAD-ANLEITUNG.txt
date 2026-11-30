@@ -21,3 +21,14 @@ Geändert
 - Audio als MP3 kodiert (Dateinamen unverändert): Safari dekodiert nativ statt langsam in WebAssembly
 - Audio läuft nach App-Wechsel oder Display-Sperre weiter, der Stummschalter wird ignoriert
 - Service Worker: Cache-first, d. h. schneller Neustart
+
+Update: Akku, Endings
+- Akku: Im Leerlauf (beim Lesen) wird kaum noch neu gezeichnet, ca. 80 % -> ca. 8 % CPU im Test.
+  Bildrate standardmäßig 30 FPS (im ≡-Menü: 20 / 30 / 60), Akku-Sparmodus macht den
+  blinkenden Weiter-Pfeil statisch.
+- ≡ -> "📁 Spielordner (characters)": hier liegen die .chr-Dateien wie im echten Spielordner.
+  Zum Beispiel im 3. Akt monika.chr löschen. Gelöschte Dateien bleiben auch nach Neustart gelöscht.
+- Wenn sich das Spiel absichtlich beendet (gehört zur Story): einfach tippen -> Neustart.
+- Behobene Abstürze aus dem Original-Port: Akt 3 (Monikas Raum), Ending nach dem Löschen,
+  Wiederherstellen der Charaktere (fehlende Sicherungskopien).
+- "Alles zurücksetzen" im Menü startet komplett neu ab Akt 1.

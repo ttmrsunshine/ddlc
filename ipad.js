@@ -80,7 +80,7 @@
     // ---------------------------------------------------------------------
     // 5) Offline-Download: alle Spieldateien in den Cache laden.
     // ---------------------------------------------------------------------
-    const CACHE_NAME = 'ddlc-web-v4';
+    const CACHE_NAME = 'ddlc-web-v5';
 
     async function preloadAll() {
         if (!('caches' in window)) {
@@ -173,6 +173,7 @@
         const pre = document.createElement('script');
         pre.src = 'renpy-pre.js';
         pre.onload = () => {
+            window.ddlcInstallExitHandler();
             const main = document.createElement('script');
             main.src = 'renpy.js';
             main.async = true;
@@ -268,6 +269,160 @@
             window.ddlcHideNativeInput();
             sendTextToRenpy(v, true);
         });
+    });
+
+
+    // ---------------------------------------------------------------------
+    // 9) DDLC-Meta-Mechaniken: Charakter-Dateien (/characters/*.chr).
+    //    Das Spiel löscht/erstellt diese Dateien selbst (Akt-Wechsel), und
+    //    im 3. Akt muss man monika.chr löschen. Der Ordner wird bei jedem
+    //    Start neu entpackt -> wir merken uns den Zustand im Browser.
+    // ---------------------------------------------------------------------
+    const CHR_KEY = 'ddlc_chr';
+    let chrReady = false;
+
+    function chrList() {
+        try {
+            return Object.keys(FS.lookupPath('/characters').node.contents)
+                .filter((n) => n.toLowerCase().endsWith('.chr')).sort();
+        } catch (e) { return null; }
+    }
+
+    function saveChrState() {
+        if (!chrReady) return;
+        const l = chrList();
+        if (l) localStorage.setItem(CHR_KEY, JSON.stringify(l));
+    }
+
+    window.ddlcApplyChrState = function () {
+        try {
+            const raw = localStorage.getItem(CHR_KEY);
+            if (raw) {
+                const keep = JSON.parse(raw);
+                for (const n of chrList() || []) {
+                    if (!keep.includes(n)) { FS.unlink('/characters/' + n); console.log('[ddlc] chr entfernt (gespeichert):', n); }
+                }
+            }
+        } catch (e) { console.warn('chr state', e); }
+        chrReady = true;
+        snapshotFiles();
+    };
+
+    setInterval(saveChrState, 1000);
+    window.addEventListener('pagehide', saveChrState);
+
+    // Dateien, die beim Start existierten (um neue Dateien des Spiels zu erkennen)
+    let initialFiles = new Set();
+    function listDir(dir) {
+        try {
+            const c = FS.lookupPath(dir).node.contents;
+            return Object.keys(c).filter((n) => !FS.isDir(c[n].mode)).map((n) => (dir === '/' ? '' : dir) + '/' + n);
+        } catch (e) { return []; }
+    }
+    function snapshotFiles() {
+        initialFiles = new Set([...listDir('/'), ...listDir('/game')]);
+    }
+
+    function renderFilePanel() {
+        const list = document.getElementById('ddlcFileList');
+        list.innerHTML = '';
+        const chr = (chrList() || []).map((n) => '/characters/' + n);
+        const extra = [...listDir('/'), ...listDir('/game')].filter((f) => !initialFiles.has(f) && !/\/(log|traceback|errors)\.txt$/.test(f) && !f.startsWith('/game/cache'));
+        const files = [...chr, ...extra];
+        if (!files.length) {
+            list.innerHTML = '<li class="empty">Der Ordner „characters“ ist leer.</li>';
+        }
+        for (const f of files) {
+            const li = document.createElement('li');
+            const name = document.createElement('span');
+            name.textContent = f.replace(/^\//, '');
+            const open = document.createElement('button');
+            open.textContent = 'Öffnen';
+            open.onclick = () => window.FSDownload && window.FSDownload(f);
+            const del = document.createElement('button');
+            del.textContent = 'Löschen';
+            del.className = 'danger';
+            del.onclick = () => {
+                try { FS.unlink(f); } catch (e) { }
+                saveChrState();
+                renderFilePanel();
+            };
+            li.append(name, open, del);
+            list.appendChild(li);
+        }
+    }
+
+    window.ddlcShowFiles = function () {
+        if (typeof FS === 'undefined' || !chrReady) {
+            alert('Bitte zuerst das Spiel starten.');
+            return;
+        }
+        renderFilePanel();
+        document.getElementById('ddlcFiles').style.display = 'flex';
+    };
+    window.ddlcHideFiles = function () {
+        document.getElementById('ddlcFiles').style.display = 'none';
+    };
+
+    // ---------------------------------------------------------------------
+    // 10) Das Spiel beendet sich in DDLC absichtlich (z.B. nach Akt 1).
+    //     Statt Fehlermeldung: speichern und per Tippen neu starten.
+    // ---------------------------------------------------------------------
+    function onGameExit() {
+        saveChrState();
+        const done = () => {
+            const o = document.getElementById('ddlcExit');
+            o.style.display = 'flex';
+            const go = () => location.reload();
+            o.addEventListener('touchend', go, { once: true });
+            o.addEventListener('click', go, { once: true });
+        };
+        try { FS.syncfs(false, done); } catch (e) { done(); }
+    }
+    window.ddlcInstallExitHandler = function () { window.atExit = onGameExit; };
+
+    // ---------------------------------------------------------------------
+    // 11) Einstellungen: Bildrate, Akku-Sparmodus, FPS-Anzeige, Reset.
+    // ---------------------------------------------------------------------
+    window.ddlcSetFps = function (v) { localStorage.setItem('ddlc_fps', String(v)); location.reload(); };
+    window.ddlcSetSaver = function (on) { localStorage.setItem('ddlc_saver', on ? '1' : '0'); location.reload(); };
+
+    let fpsTimer = null;
+    window.ddlcToggleFps = function () {
+        const el = document.getElementById('ddlcFps');
+        if (fpsTimer) { clearInterval(fpsTimer); fpsTimer = null; el.style.display = 'none'; return; }
+        const canvas = document.getElementById('canvas');
+        const gl = canvas.getContext('webgl2');
+        if (!gl) return;
+        if (!gl.__ddlcCount) {
+            gl.__ddlcCount = 0;
+            const orig = gl.clear.bind(gl);
+            gl.clear = (...a) => { gl.__ddlcCount++; return orig(...a); };
+        }
+        let last = gl.__ddlcCount;
+        el.style.display = 'block';
+        fpsTimer = setInterval(() => {
+            el.textContent = (gl.__ddlcCount - last) + ' FPS';
+            last = gl.__ddlcCount;
+        }, 1000);
+    };
+
+    window.ddlcResetAll = function () {
+        if (!confirm('Wirklich ALLES zurücksetzen? Alle Spielstände und der Fortschritt (Akte) werden gelöscht.')) return;
+        localStorage.removeItem(CHR_KEY);
+        const req = indexedDB.deleteDatabase('/home/web_user/.renpy');
+        const go = () => location.reload();
+        req.onsuccess = go; req.onerror = go; req.onblocked = go;
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const fp = document.getElementById('ddlcFiles');
+        ['touchstart', 'touchend', 'touchmove', 'mousedown', 'mouseup', 'click'].forEach((ev) =>
+            fp.addEventListener(ev, (e) => e.stopPropagation()));
+        const fps = localStorage.getItem('ddlc_fps') || '30';
+        const saver = localStorage.getItem('ddlc_saver');
+        const label = document.getElementById('ddlcSettingsInfo');
+        if (label) label.textContent = 'Aktuell: ' + fps + ' FPS, Akku-Sparmodus ' + (saver === '0' ? 'aus' : 'an');
     });
 
     // ---------------------------------------------------------------------
