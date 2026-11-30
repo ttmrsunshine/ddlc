@@ -80,7 +80,7 @@
     // ---------------------------------------------------------------------
     // 5) Offline-Download: alle Spieldateien in den Cache laden.
     // ---------------------------------------------------------------------
-    const CACHE_NAME = 'ddlc-web-v3';
+    const CACHE_NAME = 'ddlc-web-v4';
 
     async function preloadAll() {
         if (!('caches' in window)) {
@@ -248,6 +248,11 @@
         ['touchstart', 'touchend', 'touchmove', 'mousedown', 'mouseup', 'click',
             'keydown', 'keyup', 'keypress'].forEach((ev) =>
                 box.addEventListener(ev, (e) => e.stopPropagation()));
+
+        // Tippen irgendwo auf die Box öffnet die iPad-Tastatur
+        box.addEventListener('touchend', (e) => {
+            if (e.target.tagName !== 'BUTTON') { field.focus(); }
+        });
 
         // Live-Vorschau im Spiel (ohne Enter)
         let t = null;

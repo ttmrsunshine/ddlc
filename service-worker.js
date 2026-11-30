@@ -4,7 +4,7 @@
 // Roundtrips und läuft auch offline. HTML/JS-Wrapper werden network-first
 // geladen, damit Updates ankommen.
 
-const CACHE_NAME = 'ddlc-web-v3';
+const CACHE_NAME = 'ddlc-web-v4';
 
 const NETWORK_FIRST = [
     /\/$/,
