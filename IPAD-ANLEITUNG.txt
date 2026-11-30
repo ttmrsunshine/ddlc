@@ -1,0 +1,23 @@
+DDLC Web – iPad-Patch
+=====================
+
+Installation
+1. Inhalt dieses Pakets in den Ordner des Repos "ddlc-web" kopieren
+   (vorhandene Dateien überschreiben). Der Ordner game/bgm/ ist neu.
+2. Über HTTPS hosten (z. B. GitHub Pages, Netlify, Cloudflare Pages).
+   Service Worker und Offline-Modus brauchen HTTPS.
+3. Auf dem iPad in Safari öffnen -> Teilen -> "Zum Home-Bildschirm".
+   Dann startet es als Vollbild-App.
+4. Einmal im ≡-Menü auf "Offline-Download (alles)" tippen: dann lädt nichts
+   mehr nach (kein Ruckeln beim ersten Anzeigen von Bildern/Musik) und es läuft offline.
+
+Geändert
+- Start per Tippen (vorher reagierte iOS nicht auf den Klick)
+- Kein Zoom, kein Scrollen und keine Textauswahl durch Gesten, Vollbild-Unterstützung
+- Render-Auflösung begrenzt (ca. 2,6x weniger Pixel pro Frame als Retina-Auflösung),
+  einstellbar im ≡-Menü
+- game.zip von 78 MB auf 15 MB: Musik wird bei Bedarf nachgeladen statt komplett
+  in den Arbeitsspeicher
+- Audio als MP3 kodiert (Dateinamen unverändert): Safari dekodiert nativ statt langsam in WebAssembly
+- Audio läuft nach App-Wechsel oder Display-Sperre weiter, der Stummschalter wird ignoriert
+- Service Worker: Cache-first, d. h. schneller Neustart

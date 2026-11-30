@@ -1,0 +1,26 @@
+{
+ "name": "Doki Doki Literature Club!",
+ "icons": [
+  {
+   "src": "icons/web-icon.png",
+   "sizes": "128x128",
+   "type": "image/png",
+   "purpose": "any"
+  }
+ ],
+ "lang": "en-US",
+ "start_url": "./index.html",
+ "display": "standalone",
+ "background_color": "black",
+ "theme_color": "black",
+ "launch_handler": {
+  "route_to": "existing-client",
+  "navigate_existing_client": "always"
+ },
+ "orientation": "landscape",
+ "display_override": [
+  "fullscreen",
+  "standalone"
+ ],
+ "short_name": "DDLC"
+}

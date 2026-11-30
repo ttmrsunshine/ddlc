@@ -1,0 +1,375 @@
+<!doctypehtml>
+    <html lang=en-us>
+
+    <head>
+        <meta charset=utf-8>
+        <meta content="text/html; charset=utf-8" http-equiv=Content-Type>
+        <title>Doki Doki Literature Club!</title>
+        <meta content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" name=viewport>
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+        <meta name="apple-mobile-web-app-title" content="DDLC">
+        <link rel="apple-touch-icon" href="icons/web-icon.png">
+        <script src="ipad.js"></script>
+        <link href=manifest.json rel=manifest>
+        <link href=icons/web-icon.png rel=icon sizes=128x128 type=image/png>
+
+
+        <meta content=#000 name=theme-color>
+        <style>
+            html {
+                background: #000;
+                font-family: sans-serif;
+                height: 100%;
+                overflow: hidden;
+                overscroll-behavior: none;
+                -webkit-text-size-adjust: 100%;
+            }
+
+            html, body, canvas {
+                -webkit-user-select: none;
+                user-select: none;
+                -webkit-touch-callout: none;
+                -webkit-tap-highlight-color: transparent;
+            }
+
+            #canvas {
+                touch-action: none;
+            }
+
+            #intro-text {
+                cursor: pointer;
+                position: fixed;
+                inset: 0;
+                max-width: none !important;
+                justify-content: center;
+                background: #000;
+                z-index: 5;
+            }
+
+            #ContextContainer {
+                z-index: 10;
+                padding-top: env(safe-area-inset-top);
+                padding-left: env(safe-area-inset-left);
+            }
+
+            #ContextMenu {
+                max-height: 85vh;
+                overflow-y: auto;
+            }
+
+            #nativeInput {
+                display: none;
+                position: fixed;
+                left: 0; right: 0; top: 0;
+                z-index: 20;
+                justify-content: center;
+                padding-top: calc(env(safe-area-inset-top) + 12px);
+            }
+            #nativeInputForm {
+                background: rgba(255, 230, 244, .97);
+                border: 3px solid #ffbde1;
+                border-radius: 10px;
+                padding: 12px 16px;
+                width: min(520px, 90vw);
+                font-family: sans-serif;
+            }
+            #nativeInputForm label { display: block; color: #b5457d; font-weight: bold; margin-bottom: 8px; }
+            #nativeInputForm .row { display: flex; gap: 8px; }
+            #nativeInputText {
+                flex: 1; font-size: 22px; padding: 10px; border-radius: 6px;
+                border: 2px solid #ffbde1; background: #fff; color: #333;
+                -webkit-user-select: text; user-select: text;
+            }
+            #nativeInputForm button {
+                font-size: 20px; padding: 10px 18px; border-radius: 6px; border: 0;
+                background: #bb5599; color: #fff;
+            }
+
+            #inputButtons {
+                display: flex;
+                gap: 10px;
+                margin-top: 12px;
+            }
+
+            #inputButtons button {
+                flex: 1;
+                font-size: 130%;
+                padding: 10px;
+                border-radius: 6px;
+                border: 1px solid #ccc;
+                background: #444;
+                color: #fff;
+            }
+
+            #inputDiv input, #inputDiv button {
+                -webkit-user-select: text;
+                user-select: text;
+            }
+
+            .filesystem-list-object {
+                cursor: pointer;
+                font-family: sans-serif;
+            }
+
+            #canvas {
+                position: absolute;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: #000;
+                border: 0 none
+            }
+
+            .visible {
+                visibility: visible;
+                opacity: 1;
+                transition: opacity .1s linear
+            }
+
+            .hidden {
+                visibility: hidden;
+                opacity: 0;
+                transition: visibility 0s .25s, opacity .25s linear
+            }
+
+            #inputDiv,
+            #statusDiv {
+                background: rgba(0, 0, 0, .75);
+                width: 50%;
+                margin: auto;
+                min-width: 340px;
+                padding: 10px;
+                position: absolute;
+                top: 0;
+                left: 0;
+                right: 0;
+                border-radius: 0 0 5px 5px
+            }
+
+            #statusTextDiv {
+                overflow: auto;
+                max-height: 40vh;
+                color: #ccc;
+                font-size: 14px
+            }
+
+            #statusProgress {
+                display: none;
+                width: 100%
+            }
+
+            #inputDiv {
+                width: 65%;
+                padding-left: 10px;
+                padding-right: 20px
+            }
+
+            #inputPrompt {
+                color: #eee;
+                font-size: 150%;
+                margin-bottom: 1em;
+                margin-top: 1em
+            }
+
+            #inputText {
+                width: 100%;
+                font-size: 175%;
+                padding: 5px;
+                background: inherit;
+                color: #eee
+            }
+
+            #inputText:focus {
+                color: #fff
+            }
+
+            #ContextContainer {
+                position: absolute;
+                left: 0;
+                top: 0;
+                color: #fff
+            }
+
+            #ContextContainer.shown {
+                background: rgba(0, 0, 0, .5);
+                border-radius: 0 0 5px 0
+            }
+
+            #ContextButton {
+                text-decoration: none;
+                color: #d3d3d3;
+                font-size: xx-large;
+                cursor: pointer;
+                user-select: none;
+                -moz-user-select: none;
+                padding: 10px 10px;
+                opacity: .75
+            }
+
+            #ContextButton:focus {
+                outline: 0;
+                color: #fff;
+                opacity: 1
+            }
+
+            #ContextMenu a {
+                text-decoration: none;
+                color: #d3d3d3;
+                background: #444;
+                height: 48px;
+                width: 250px;
+                border-radius: 5px;
+                border: 1px solid #d3d3d3;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                margin: 5px 5px;
+                opacity: 1;
+            }
+
+            #ContextMenu a:hover {
+                text-decoration: none;
+                background: #666;
+                color: #fff
+            }
+
+            #presplash {
+                position: absolute;
+                top: 0;
+                left: 0;
+                display: block;
+                margin: auto;
+                width: 100%;
+                height: 100%;
+                object-fit: contain
+            }
+
+            body {
+                margin: 0;
+                position: fixed;
+                inset: 0;
+                overflow: hidden;
+                height: 100vh;
+                height: 100dvh; /* iOS: echte sichtbare Höhe */
+                display: flex;
+                justify-content: center; /* Center horizontally */
+                align-items: center; /* Center vertically */
+                font-family: Arial, sans-serif;
+                flex-direction: column; /* Stack elements vertically */
+            }
+
+            /* Style the large text */
+            .largest-text {
+                font-size: clamp(2rem, 7vw, 6rem);
+                margin: 10px;
+                color: white;
+                text-align: center;
+            }
+            .disclaimer {
+                font-size: .75rem; /* Large text size */
+                max-width: 80%;
+                color: white;
+                text-align: center;
+            }
+            .flex-centered {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+            }
+            .absolute-center {
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+            }
+
+            h1, h2, p {
+                color: white;
+            }
+
+            body {
+                font-family: Arial, sans-serif;
+            }
+            #fileList {
+                list-style: none;
+                padding: 0;
+            }
+            #fileList li {
+                margin: 5px 0;
+                cursor: pointer;
+                color: blue;
+                text-decoration: underline;
+            }
+            #fileContent {
+                margin-top: 20px;
+                white-space: pre-wrap;
+                border: 1px solid #ccc;
+                padding: 10px;
+            }
+            #filesystem {
+                z-index: 99;
+                background: #444;
+            }
+            #intro-text {
+                max-width: 90%;
+            }
+        </style>
+    </head>
+
+    <body>
+        <canvas class=hidden id=canvas oncontextmenu=event.preventDefault() tabindex=-1></canvas>
+        <div id="filesystem" class="hidden absolute-center">
+            <div style="margin: 2%;">
+                <h1 style="text-align: center;">IDBFS Explorer</h1>
+                <div style="display: flex; flex-direction: row;">
+                    <button id="syncFrom">Refresh (Sync)</button>
+                    <button id="deleteModeButton">Toggle Delete Mode</button>
+                </div>
+                <ul id="fileList" style="max-width: 80vh; max-height: 50vh; overflow-y: auto; border: 1px solid #ccc; padding: 10px;"></ul>
+            </div>
+        </div>
+        <div class="flex-centered" id="intro-text">
+            <h1 class="largest-text">Tippen zum Starten</h1>
+            <p class="disclaimer">Tipp: In Safari „Teilen → Zum Home-Bildschirm“ für echtes Vollbild. Im ≡-Menü kannst du alles für Offline-Nutzung herunterladen.</p>
+            <p class="disclaimer">DDLC is NOT our property in anyway and shall all the rights of the presented IP belong to Team Salvato. This content knowingly violates Team Salvato's official IP guidelines, though we do not condone any further violation of such guidelines. Sorry not sorry.</p>
+        </div>
+        <div id=ContextContainer><a id=ContextButton>≡</a><br>
+            <div id=ContextMenu style=display:none>
+                <input id=ID_SavegamesImport accept=application/zip onchange=onSavegamesImport(this) style=display:none type=file>
+                <a href="javascript:document.getElementById('ID_SavegamesImport').click();">Import Saves</a>
+                <a href=javascript:onSavegamesExport();>Export Saves</a>
+                <a href=javascript:showFileSystem();>Explore Filesystem</a>
+                <a href="javascript:FSDownload('/log.txt', 'text/plain');">Download Log</a>
+                <a href="javascript:ddlcFullscreen();">Vollbild</a>
+                <a href="javascript:ddlcPreloadAll();">Offline-Download (alles)</a>
+                <a href="javascript:ddlcSetQuality(0);">Qualität: Auto (empfohlen)</a>
+                <a href="javascript:ddlcSetQuality(1);">Qualität: Schnell</a>
+                <a href="javascript:ddlcSetQuality(2);">Qualität: Max (Retina)</a>
+                <p style="text-align: center;">Powered by Ren'Py.</p>
+            </div>
+        </div>
+
+        <div id=statusDiv class=hidden>
+            <div id=statusTextDiv></div><progress id=statusProgress max=100 value=0></progress>
+        </div>
+        <div id=inputDiv class=hidden>
+            <form id=inputForm>
+                <div id=inputPrompt></div><input id=inputText autocomplete=off autocorrect=off autocapitalize=words spellcheck=false enterkeyhint=done>
+                <div id=inputButtons><button type=submit>OK</button></div>
+            </form>
+        </div>
+        <div id="nativeInput">
+            <form id="nativeInputForm" autocomplete="off">
+                <label for="nativeInputText">Name eingeben (hier tippen):</label>
+                <div class="row">
+                    <input id="nativeInputText" maxlength="12" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+                    <button type="submit">OK</button>
+                </div>
+            </form>
+        </div>
+    </body>
+
+    </html>
