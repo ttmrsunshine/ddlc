@@ -32,3 +32,11 @@ Update: Akku, Endings
 - Behobene Abstürze aus dem Original-Port: Akt 3 (Monikas Raum), Ending nach dem Löschen,
   Wiederherstellen der Charaktere (fehlende Sicherungskopien).
 - "Alles zurücksetzen" im Menü startet komplett neu ab Akt 1.
+
+Update: Reset + Spielstand übertragen
+- Einmaliger Reset: Beim nächsten Öffnen werden auf JEDEM Gerät alle alten Spielstände,
+  Charakter-Dateien und Downloads gelöscht -> Start bei Akt 1.
+- ≡ -> "💾 Spielstand exportieren": speichert eine Datei (z. B. in iCloud Drive / Dateien-App).
+  Auf dem anderen Gerät: Spiel starten -> ≡ -> "📥 Spielstand importieren" -> Datei wählen.
+  Übertragen werden alle Speicherstände, der Akt-Fortschritt und die Charakter-Dateien.
+- Behoben: kurz "glitchende" Köpfe (Platzhalter beim Nachladen der Bilder).

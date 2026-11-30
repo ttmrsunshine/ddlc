@@ -80,7 +80,7 @@
     // ---------------------------------------------------------------------
     // 5) Offline-Download: alle Spieldateien in den Cache laden.
     // ---------------------------------------------------------------------
-    const CACHE_NAME = 'ddlc-web-v5';
+    const CACHE_NAME = 'ddlc-web-v6';
 
     async function preloadAll() {
         if (!('caches' in window)) {
@@ -172,6 +172,8 @@
 
         const pre = document.createElement('script');
         pre.src = 'renpy-pre.js';
+        // erst starten, wenn ein evtl. Reset abgeschlossen ist
+        const appendPre = () => document.body.appendChild(pre);
         pre.onload = () => {
             window.ddlcInstallExitHandler();
             const main = document.createElement('script');
@@ -179,7 +181,7 @@
             main.async = true;
             document.body.appendChild(main);
         };
-        document.body.appendChild(pre);
+        (window.ddlcResetReady || Promise.resolve()).then(appendPre, appendPre);
     }
 
     document.addEventListener('DOMContentLoaded', () => {
@@ -425,10 +427,127 @@
         if (label) label.textContent = 'Aktuell: ' + fps + ' FPS, Akku-Sparmodus ' + (saver === '0' ? 'aus' : 'an');
     });
 
+
+    // ---------------------------------------------------------------------
+    // 12) Einmaliger Reset für ALLE Geräte (bei neuer SAVE_EPOCH).
+    // ---------------------------------------------------------------------
+    const SAVE_EPOCH = '2026-11-30-reset1';
+    const IDB_NAME = '/home/web_user/.renpy';
+
+    function wipeAll() {
+        return new Promise((resolve) => {
+            try {
+                localStorage.removeItem('ddlc_chr');
+                localStorage.removeItem('ddlc_quality');
+            } catch (e) { }
+            const jobs = [];
+            if ('caches' in window) {
+                jobs.push(caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))).catch(() => { }));
+            }
+            jobs.push(new Promise((res) => {
+                try {
+                    const r = indexedDB.deleteDatabase(IDB_NAME);
+                    r.onsuccess = r.onerror = r.onblocked = () => res();
+                } catch (e) { res(); }
+            }));
+            Promise.all(jobs).then(() => resolve());
+        });
+    }
+
+    const resetReady = (localStorage.getItem('ddlc_epoch') === SAVE_EPOCH)
+        ? Promise.resolve()
+        : wipeAll().then(() => { localStorage.setItem('ddlc_epoch', SAVE_EPOCH); console.log('[ddlc] Reset auf Akt 1 durchgeführt'); });
+    window.ddlcResetReady = resetReady;
+
+    // ---------------------------------------------------------------------
+    // 13) Spielstand exportieren / importieren (Handy <-> Tablet).
+    //     Enthält: alle Ren'Py-Spielstände + persistente Daten (Akt-Fortschritt)
+    //     + Zustand der Charakter-Dateien.
+    // ---------------------------------------------------------------------
+    const SAVE_ROOT = '/home/web_user/.renpy';
+
+    function walk(dir, out) {
+        let names = [];
+        try { names = FS.readdir(dir); } catch (e) { return out; }
+        for (const n of names) {
+            if (n === '.' || n === '..') continue;
+            const p = dir + '/' + n;
+            const st = FS.stat(p);
+            if (FS.isDir(st.mode)) walk(p, out);
+            else out.push(p);
+        }
+        return out;
+    }
+
+    function b64(u8) {
+        let s = '';
+        for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+        return btoa(s);
+    }
+    function unb64(str) {
+        const s = atob(str); const u8 = new Uint8Array(s.length);
+        for (let i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i);
+        return u8;
+    }
+
+    function gameRunning() {
+        return typeof FS !== 'undefined' && chrReady;
+    }
+
+    window.ddlcExportSave = function () {
+        if (!gameRunning()) { alert('Bitte zuerst das Spiel starten (Tippen zum Starten).'); return; }
+        saveChrState();
+        FS.syncfs(false, () => {
+            const files = {};
+            for (const p of walk(SAVE_ROOT, [])) files[p.slice(SAVE_ROOT.length + 1)] = b64(FS.readFile(p));
+            const data = { app: 'ddlc-web', v: 1, date: new Date().toISOString(),
+                chr: JSON.parse(localStorage.getItem('ddlc_chr') || 'null'), files };
+            const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'ddlc-spielstand-' + new Date().toISOString().slice(0, 10) + '.json';
+            document.body.appendChild(a); a.click();
+            setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+        });
+    };
+
+    window.ddlcImportSave = function () {
+        if (!gameRunning()) { alert('Bitte zuerst das Spiel starten (Tippen zum Starten), dann importieren.'); return; }
+        document.getElementById('ddlcImportFile').click();
+    };
+
+    async function importFile(file) {
+        try {
+            const data = JSON.parse(await file.text());
+            if (data.app !== 'ddlc-web' || !data.files) throw new Error('Keine DDLC-Spielstand-Datei');
+            // alte Spielstände löschen
+            for (const p of walk(SAVE_ROOT, [])) { try { FS.unlink(p); } catch (e) { } }
+            for (const [rel, content] of Object.entries(data.files)) {
+                const full = SAVE_ROOT + '/' + rel;
+                FS.mkdirTree(full.slice(0, full.lastIndexOf('/')));
+                FS.writeFile(full, unb64(content));
+            }
+            if (data.chr) localStorage.setItem('ddlc_chr', JSON.stringify(data.chr));
+            else localStorage.removeItem('ddlc_chr');
+            chrReady = false; // nicht mehr vom laufenden Spiel überschreiben lassen
+            FS.syncfs(false, () => {
+                alert('Spielstand importiert. Das Spiel startet neu.');
+                location.reload();
+            });
+        } catch (e) {
+            alert('Import fehlgeschlagen: ' + e.message);
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const inp = document.getElementById('ddlcImportFile');
+        inp.addEventListener('change', () => { if (inp.files[0]) importFile(inp.files[0]); inp.value = ''; });
+    });
+
     // ---------------------------------------------------------------------
     // 7) Service Worker
     // ---------------------------------------------------------------------
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-        navigator.serviceWorker.register('./service-worker.js').catch(() => { });
+        resetReady.then(() => navigator.serviceWorker.register('./service-worker.js').catch(() => { }));
     }
 })();
