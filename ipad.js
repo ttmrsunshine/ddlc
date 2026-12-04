@@ -59,7 +59,7 @@
 
     document.addEventListener('touchmove', (e) => {
         // Scrollen nur in Listen/Eingaben erlauben
-        if (!e.target.closest('#fileList, #statusTextDiv, #inputDiv')) e.preventDefault();
+        if (!e.target.closest('#fileList, #statusTextDiv, #inputDiv, #intro-text, #ddlcFiles, #ContextMenu')) e.preventDefault();
     }, { passive: false });
 
     let lastTouchEnd = 0;
@@ -97,7 +97,7 @@
     // ---------------------------------------------------------------------
     // 5) Offline-Download: alle Spieldateien in den Cache laden.
     // ---------------------------------------------------------------------
-    const CACHE_NAME = 'ddlc-web-v7';
+    const CACHE_NAME = 'ddlc-web-v8';
 
     async function preloadAll() {
         if (!('caches' in window)) {
@@ -165,7 +165,9 @@
     let started = false;
     function start(e) {
         if (started) return;
-        if (e && e.target && e.target.closest && e.target.closest('#ContextContainer, #startOptions')) return;
+        if (e && e.target && e.target.closest && e.target.closest('#ContextContainer')) return;
+        const pb = e && e.target && e.target.closest && e.target.closest('[data-preset]');
+        if (pb) applyPreset(pb.dataset.preset);
         started = true;
         if (e) e.preventDefault();
 
@@ -203,6 +205,10 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         const intro = document.getElementById('intro-text');
+        const cur = currentPreset();
+        document.querySelectorAll('[data-preset]').forEach((b) => {
+            if (b.dataset.preset === cur) b.classList.add('active');
+        });
         intro.addEventListener('touchend', start, { passive: false });
         intro.addEventListener('click', start);
 
@@ -325,6 +331,7 @@
         } catch (e) { console.warn('chr state', e); }
         chrReady = true;
         snapshotFiles();
+        if (window.ddlcStartPreload) window.ddlcStartPreload();
     };
 
     setInterval(saveChrState, 1000);
@@ -563,6 +570,72 @@
         const inp = document.getElementById('ddlcImportFile');
         inp.addEventListener('change', () => { if (inp.files[0]) importFile(inp.files[0]); inp.value = ''; });
     });
+
+
+    // ---------------------------------------------------------------------
+    // 14) Grafik-Stufen (beim Start wählbar).
+    //     low  = iPad / Akku sparen, mid = Mittel, high = volle Qualität.
+    // ---------------------------------------------------------------------
+    const PRESETS = {
+        low: { fps: 20, saver: '1', quality: 1, label: 'Niedrig' },
+        mid: { fps: 30, saver: '1', quality: 1.5, label: 'Mittel' },
+        high: { fps: 60, saver: '0', quality: 3, label: 'Hoch' },
+    };
+    function isIpadLike() {
+        return /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 0;
+    }
+    function currentPreset() {
+        return localStorage.getItem('ddlc_preset') || (isIpadLike() ? 'low' : 'high');
+    }
+    function applyPreset(name) {
+        const p = PRESETS[name]; if (!p) return;
+        localStorage.setItem('ddlc_preset', name);
+        localStorage.setItem('ddlc_fps', String(p.fps));
+        localStorage.setItem('ddlc_saver', p.saver);
+        localStorage.setItem('ddlc_quality', String(p.quality));
+    }
+    window.ddlcSetPreset = function (name) { applyPreset(name); location.reload(); };
+
+    // ---------------------------------------------------------------------
+    // 15) Figuren (und je nach Stufe Hintergründe/CGs) im Hintergrund
+    //     vorladen, damit nie ein unscharfer Platzhalter erscheint.
+    // ---------------------------------------------------------------------
+    const PRELOAD_DIRS = {
+        low: ['sayori', 'monika', 'natsuki', 'yuri'],
+        mid: ['sayori', 'monika', 'natsuki', 'yuri', 'bg'],
+        high: ['sayori', 'monika', 'natsuki', 'yuri', 'bg', 'cg'],
+    };
+    async function preloadImages() {
+        try {
+            const dirs = PRELOAD_DIRS[currentPreset()] || PRELOAD_DIRS.low;
+            const cat = await (await fetch('pwa_catalog.json')).json();
+            const files = [];
+            for (const d of dirs) {
+                for (const f of cat.files) if (f.startsWith('game/images/' + d + '/')) files.push(f);
+            }
+            let done = 0;
+            const queue = files.slice();
+            async function worker() {
+                while (queue.length) {
+                    const f = queue.shift();
+                    const path = '/' + f;
+                    try {
+                        try { FS.stat(path); done++; continue; } catch (e) { /* fehlt noch */ }
+                        const url = f.split('/').map(encodeURIComponent).join('/');
+                        const r = await fetch(url);
+                        if (!r.ok) continue;
+                        const buf = new Uint8Array(await r.arrayBuffer());
+                        FS.mkdirTree(path.slice(0, path.lastIndexOf('/')));
+                        try { FS.stat(path); } catch (e) { FS.writeFile(path, buf); }
+                        done++;
+                    } catch (e) { /* nächste Datei */ }
+                }
+            }
+            await Promise.all([worker(), worker(), worker()]);
+            console.log('[ddlc] vorgeladen:', done, '/', files.length);
+        } catch (e) { console.warn('[ddlc] preload', e); }
+    }
+    window.ddlcStartPreload = function () { setTimeout(preloadImages, 1500); };
 
     // ---------------------------------------------------------------------
     // 7) Service Worker

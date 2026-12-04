@@ -124,6 +124,24 @@
                 pointer-events: none;
             }
 
+            #intro-text { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px 0; }
+            @media (max-height: 500px) {
+                #intro-text .largest-text { font-size: 1.8rem !important; margin: 4px 0; }
+                #intro-text .disclaimer { font-size: 11px; margin: 4px 0; }
+                #presetPicker { margin: 4px 0 6px !important; }
+                #presetPicker button { padding: 8px 12px !important; font-size: 16px !important; }
+            }
+            #presetPicker { margin: 10px 0 18px; text-align: center; font-family: sans-serif; }
+            #presetPicker p { color: #ccc; margin: 6px 0; font-size: 15px; }
+            #presetPicker .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+            #presetPicker button {
+                font-size: 18px; padding: 12px 16px; min-width: 120px; border-radius: 10px;
+                border: 2px solid #ffbde1; background: #2a1020; color: #fff; display: flex; flex-direction: column; align-items: center;
+            }
+            #presetPicker button small { font-size: 12px; color: #ffbde1; margin-top: 3px; }
+            #presetPicker button.active { background: #bb5599; }
+            #presetPicker .hint { font-size: 12px; color: #888; }
+
             #inputButtons {
                 display: flex;
                 gap: 10px;
@@ -370,6 +388,15 @@
         </div>
         <div class="flex-centered" id="intro-text">
             <h1 class="largest-text">Tippen zum Starten</h1>
+            <div id="presetPicker">
+                <p>Grafik wählen (startet das Spiel):</p>
+                <div class="row">
+                    <button data-preset="low">Niedrig<small>Akku sparen · iPad</small></button>
+                    <button data-preset="mid">Mittel<small>ausgewogen</small></button>
+                    <button data-preset="high">Hoch<small>volle Qualität · Handy/PC</small></button>
+                </div>
+                <p class="hint">Oder irgendwo tippen = letzte Auswahl.</p>
+            </div>
             <p class="disclaimer">Tipp: In Safari „Teilen → Zum Home-Bildschirm“ für echtes Vollbild. Im ≡-Menü kannst du alles für Offline-Nutzung herunterladen.</p>
             <p class="disclaimer"><b>Educational port.</b> This is an unofficial, non-commercial fan port of Doki Doki Literature Club! for learning purposes. It is not affiliated with Team Salvato, and all rights belong to Team Salvato. If you want to play DDLC, please download it for free from the official site <a href="https://ddlc.moe" target="_blank" rel="noopener" style="color:#ffbde1">ddlc.moe</a> or on Steam. You can still play it here in your browser.</p>
             <p class="disclaimer"><b>Lern-Port.</b> Inoffizieller, nicht-kommerzieller Fan-Port zu Lernzwecken. Wenn du DDLC spielen willst, lade es bitte offiziell (kostenlos) von ddlc.moe oder Steam herunter. Im Browser spielen kannst du es hier trotzdem.</p>
@@ -384,6 +411,9 @@
                 <a href="javascript:ddlcFullscreen();">Vollbild</a>
                 <a href="javascript:ddlcPreloadAll();">Offline-Download (alles)</a>
                 <a href="javascript:ddlcShowFiles();">📁 Spielordner (characters)</a>
+                <a href="javascript:ddlcSetPreset('low');">Grafik: Niedrig (iPad/Akku)</a>
+                <a href="javascript:ddlcSetPreset('mid');">Grafik: Mittel</a>
+                <a href="javascript:ddlcSetPreset('high');">Grafik: Hoch</a>
                 <a href="javascript:ddlcToggleFps();">FPS-Anzeige an/aus</a>
                 <a href="javascript:ddlcSetInstantText(true);">Text sofort anzeigen (spart viel Akku)</a>
                 <a href="javascript:ddlcSetInstantText(false);">Text normal einblenden</a>
