@@ -18,6 +18,8 @@
         const needed = Math.max(1, 1280 / Math.max(1, gameW));
         const q = Number(localStorage.getItem('ddlc_quality') || '0'); // 0 = auto
         if (q > 0) return Math.min(realDpr, q);
+        // Touch-Geräte (iPad/Handy): 1:1 spart viel GPU-Arbeit und Akku
+        if (navigator.maxTouchPoints > 0) return 1;
         return Math.min(realDpr, Math.ceil(needed * 4) / 4); // in 0.25er-Schritten
     }
     try {
@@ -26,6 +28,21 @@
             configurable: true,
         });
     } catch (e) { /* ignore */ }
+
+    // ---------------------------------------------------------------------
+    // 1b) WebGL-Leinwand ohne Transparenz: iOS muss das Spielbild dann nicht
+    //     bei jedem Frame mit der Webseite verrechnen.
+    // ---------------------------------------------------------------------
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, attrs) {
+        if (this.id === 'canvas' && /webgl/i.test(type)) {
+            attrs = Object.assign({}, attrs || {}, {
+                alpha: false, antialias: false, powerPreference: 'low-power',
+                preserveDrawingBuffer: false,
+            });
+        }
+        return origGetContext.call(this, type, attrs);
+    };
 
     // ---------------------------------------------------------------------
     // 2) iOS-Audio: Stummschalter ignorieren (iOS 17+), wie bei Spiele-Apps.
@@ -80,7 +97,7 @@
     // ---------------------------------------------------------------------
     // 5) Offline-Download: alle Spieldateien in den Cache laden.
     // ---------------------------------------------------------------------
-    const CACHE_NAME = 'ddlc-web-v6';
+    const CACHE_NAME = 'ddlc-web-v7';
 
     async function preloadAll() {
         if (!('caches' in window)) {
@@ -388,6 +405,7 @@
     // ---------------------------------------------------------------------
     window.ddlcSetFps = function (v) { localStorage.setItem('ddlc_fps', String(v)); location.reload(); };
     window.ddlcSetSaver = function (on) { localStorage.setItem('ddlc_saver', on ? '1' : '0'); location.reload(); };
+    window.ddlcSetInstantText = function (on) { localStorage.setItem('ddlc_instanttext', on ? '1' : '0'); location.reload(); };
 
     let fpsTimer = null;
     window.ddlcToggleFps = function () {
@@ -421,10 +439,12 @@
         const fp = document.getElementById('ddlcFiles');
         ['touchstart', 'touchend', 'touchmove', 'mousedown', 'mouseup', 'click'].forEach((ev) =>
             fp.addEventListener(ev, (e) => e.stopPropagation()));
-        const fps = localStorage.getItem('ddlc_fps') || '30';
         const saver = localStorage.getItem('ddlc_saver');
+        const touch = navigator.maxTouchPoints > 0;
+        const fps = localStorage.getItem('ddlc_fps') || (touch && saver !== '0' ? '20' : '30');
+        const it = localStorage.getItem('ddlc_instanttext') === '1';
         const label = document.getElementById('ddlcSettingsInfo');
-        if (label) label.textContent = 'Aktuell: ' + fps + ' FPS, Akku-Sparmodus ' + (saver === '0' ? 'aus' : 'an');
+        if (label) label.textContent = 'Aktuell: ' + fps + ' FPS, Akku-Sparmodus ' + (saver === '0' ? 'aus' : 'an') + ', Text ' + (it ? 'sofort' : 'normal');
     });
 
 
