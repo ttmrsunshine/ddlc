@@ -97,7 +97,7 @@
     // ---------------------------------------------------------------------
     // 5) Offline-Download: alle Spieldateien in den Cache laden.
     // ---------------------------------------------------------------------
-    const CACHE_NAME = 'ddlc-web-v8';
+    const CACHE_NAME = 'ddlc-web-v9';
 
     async function preloadAll() {
         if (!('caches' in window)) {
@@ -636,6 +636,48 @@
         } catch (e) { console.warn('[ddlc] preload', e); }
     }
     window.ddlcStartPreload = function () { setTimeout(preloadImages, 1500); };
+
+
+    // ---------------------------------------------------------------------
+    // 16) Überspringen + Akt-Auswahl.
+    // ---------------------------------------------------------------------
+    function needGame() {
+        if (!gameRunning()) { alert('Bitte zuerst das Spiel starten.'); return false; }
+        return true;
+    }
+    window.ddlcSkip = function (mode) {
+        if (!needGame()) return;
+        const py = (mode === 'fast')
+            ? "renpy.game.preferences.skip_unseen = True\nrenpy.config.skipping = 'fast'\nrenpy.exports.restart_interaction()\nresult = 1"
+            : "renpy.game.preferences.skip_unseen = True\nrenpy.config.skipping = None if renpy.config.skipping else 'slow'\nrenpy.exports.restart_interaction()\nresult = renpy.config.skipping or 'aus'";
+        window.renpy_exec(py).catch(() => { });
+    };
+
+    const ACTS = {
+        1: { pt: 0, chr: ['monika', 'natsuki', 'sayori', 'yuri'], auto: 'None' },
+        2: { pt: 1, chr: ['monika', 'natsuki', 'yuri'], auto: 'None' },
+        3: { pt: 3, chr: ['monika'], auto: "'ch30_autoload'" },
+        4: { pt: 4, chr: ['natsuki', 'sayori', 'yuri'], auto: 'None' },
+    };
+    window.ddlcGotoAct = function (n) {
+        if (!needGame()) return;
+        const a = ACTS[n]; if (!a) return;
+        if (!confirm('Zu Akt ' + n + ' springen? Der Story-Fortschritt wird auf den Anfang von Akt ' + n + ' gesetzt (Speicherstände bleiben).')) return;
+        const py = 'renpy.store.persistent.playthrough = ' + a.pt + '\n' +
+            'renpy.store.persistent.autoload = ' + a.auto + '\n' +
+            'renpy.store.persistent.first_run = True\n' +
+            'renpy.save_persistent()\nresult = 1';
+        window.renpy_exec(py).then(() => {
+            // Charakter-Dateien passend zum Akt setzen
+            for (const n2 of chrList() || []) { try { FS.unlink('/characters/' + n2); } catch (e) { } }
+            for (const c of a.chr) {
+                try { FS.writeFile('/characters/' + c + '.chr', FS.readFile('/game/' + c + '.chr')); } catch (e) { }
+            }
+            saveChrState();
+            chrReady = false;
+            FS.syncfs(false, () => location.reload());
+        }).catch((e) => alert('Fehler: ' + e));
+    };
 
     // ---------------------------------------------------------------------
     // 7) Service Worker
