@@ -596,12 +596,11 @@
         if (why) {
             const stats = screeningStats(textsToCheck);
             const files = stats.byScript.length
-                ? stats.byScript.map((x, i) => (i + 1) + '. ' + x.file + '\n   act: ' + x.act + ' | touch: ' + x.touch).join('\n')
-                : 'No files with act/touch matches.';
-            const details = '\n\nSCREENING DIAGNOSTICS\nScripts checked: ' + stats.scripts +
-                '\nAct matches: ' + stats.act +
-                '\nTouch matches: ' + stats.touch +
-                '\n\nFILES WITH MATCHES\n' + files + '\n';
+                ? stats.byScript.map((x, i) => (i + 1) + ') ' + x.file + ' (act ' + x.act + ', touch ' + x.touch + ')').join('; ')
+                : 'none';
+            const details = '\n\nSCREENING DIAGNOSTICS: ' + stats.scripts + ' scripts checked; ' +
+                stats.act + ' act matches; ' + stats.touch + ' touch matches. ' +
+                'FILES WITH MATCHES: ' + files + '.';
             throw new Problem('This mod can\'t be played here, because it contains sexual scenes (' + why + '). The characters are high school students, so this player doesn\'t support that. ' + details + ' Is this a mistake? Write to @mrsunshine_original on TikTok.');
         }
 
