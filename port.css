@@ -533,3 +533,17 @@ html:not([data-importing="1"]) #importTrack { display: none; }
 #downloadText { color: var(--dark); font-weight: bold; font-variant-numeric: tabular-nums; }
 #downloadTrack { height: 16px; margin-top: 12px; border-radius: 99px; background: #ffdbf0; overflow: hidden; }
 #downloadBar { width: 0; height: 100%; border-radius: 99px; background: var(--deep); transition: width .3s; }
+
+/* Keep import status visible even when the game list is taller than the screen. */
+[data-importing="1"] #importBox {
+    position: fixed;
+    z-index: 15;
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    width: min(560px, calc(100% - 24px));
+    max-height: 35vh;
+    margin: 0 auto;
+    overflow-y: auto;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .2);
+}
