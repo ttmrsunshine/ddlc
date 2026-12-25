@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en" data-corner="0" data-running="0" data-mouse="0">
+
+<head>
+    <meta charset="utf-8">
+    <title>Doki Doki Literature Club! (fan-made web port)</title>
+    <meta name="description" content="Unofficial, fan-made web port. Doki Doki Literature Club! belongs to Team Salvato. Get the official game for free at ddlc.moe.">
+    <meta name="robots" content="noindex">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="DDLC">
+    <meta name="theme-color" content="#000000">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
+    <link rel="stylesheet" href="port.css?v=19">
+    <script src="importer.js?v=19" data-site="./"></script>
+    <script src="port.js?v=19"></script>
+</head>
+
+<body>
+
+    <!-- The game -->
+
+    <div id="insets"></div>
+    <div id="stage"><canvas id="canvas" tabindex="-1" hidden oncontextmenu="event.preventDefault()"></canvas></div>
+
+    <button id="menuButton" data-do="menu" aria-label="Web port menu">&#8801;</button>
+    <div id="fps" hidden></div>
+    <div id="waiting" role="status" hidden></div>
+
+    <div id="nameBox" hidden>
+        <form id="nameForm" autocomplete="off">
+            <label for="nameField">Please enter your name</label>
+            <div class="row">
+                <input id="nameField" maxlength="12" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+                <button type="submit">OK</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Home: all games -->
+
+    <div id="home" class="scroll">
+        <main>
+            <div class="apps">
+                <a class="app" href="#ddlc"><img src="icons/icon-192.png" alt=""><b>Doki Doki <br>Literature Club!</b></a>
+                <a class="app" href="afterstory/index.html" data-app="afterstory"><img src="afterstory/icons/icon-192.png" alt=""><b>Monika <br>After Story</b></a>
+                <a class="app" href="encore/index.html" data-app="encore"><img src="encore/icons/icon-192.png" alt=""><b>Doki Doki <br>Encore!</b></a>
+                <a class="app" id="addTile" href="#add"><span class="plus">+</span><b>Add <br>a mod</b></a>
+            </div>
+            <p class="small">Unofficial, fan-made, non-commercial. Doki Doki Literature Club! belongs to Team Salvato, the mods to their makers. This site doesn't contain any of them: you bring your own files, and they stay on your device. The official game is free at <a href="https://ddlc.moe" target="_blank" rel="noopener">ddlc.moe</a>. Not for children (13+), see the <a href="https://ddlc.moe/warning.html" target="_blank" rel="noopener">content warnings</a>. <br>Are you the owner of something here, and want it changed or removed? Write to <a href="https://www.tiktok.com/@mrsunshine_original" target="_blank" rel="noopener">@mrsunshine_original</a> on TikTok, and it will be done.</p>
+        </main>
+    </div>
+
+    <!-- Adding mods -->
+
+    <div id="add" class="scroll">
+        <a class="back" href="#" data-do="home">&lsaquo; All games</a>
+        <main>
+            <h1>Add a mod</h1>
+
+            <section id="needDDLC">
+                <h2>1. DDLC</h2>
+                <p>Mods need the pictures and the music of the game. Download it for free from <a href="https://ddlc.moe" target="_blank" rel="noopener">ddlc.moe</a> (the version for <b>Windows</b> or <b>Mac</b>), and choose the ZIP file here once.</p>
+                <button class="big" data-do="importDDLC">Choose the ZIP file of DDLC</button>
+            </section>
+            <p id="hasDDLC">&#10003; DDLC is on this device.</p>
+
+            <section>
+                <h2><span class="two">2. </span>The mod</h2>
+                <p>Download a mod, for example from <a href="https://dokimods.me/mods" target="_blank" rel="noopener">dokimods.me</a>, and choose its ZIP file (the version for <b>PC</b>). Its name and its logo are found by themselves, and you can change them later.</p>
+                <button class="big" data-do="importMod">Choose the ZIP file of a mod</button>
+                <p class="importText" role="status"></p>
+                <p class="iosHint" hidden><b>On an iPhone or iPad:</b> add this page to your Home Screen first, and choose the files there. The app has its own storage.</p>
+            </section>
+
+            <section id="rules">
+                <h2>&#9888; Please read this</h2>
+                <ul>
+                    <li><b>This is only a player.</b> It doesn't contain, offer or upload any game or mod. What you choose stays on your device, and you're responsible for it.</li>
+                    <li><b>Mods belong to their makers.</b> Only use files from their official pages, follow their rules, and please don't report problems with this player to them.</li>
+                    <li><b>Content warning:</b> many mods are about depression, self-harm or suicide, and can be more disturbing than the original. They're not for children. Read the warnings on the page of the mod first.</li>
+                    <li><b>Mods with sexual scenes don't work here.</b> The characters are high school students. The player checks every mod for that.</li>
+                    <li><b>Not every mod works.</b> They were made for computers. The player adapts them by itself, but some will have mistakes or won't start.</li>
+                </ul>
+            </section>
+        </main>
+    </div>
+
+    <input id="ddlcFile" type="file" accept=".zip,application/zip,application/x-zip-compressed,application/octet-stream" hidden>
+    <input id="modFile" type="file" accept=".zip,application/zip,application/x-zip-compressed,application/octet-stream" hidden>
+
+    <!-- The start page -->
+
+    <div id="intro" class="scroll">
+        <a class="back" href="#" data-do="home">&lsaquo; All games</a>
+        <main>
+            <header>
+                <img src="icons/icon-192.png" width="192" height="192" alt="">
+                <div>
+                    <h1>Doki Doki <br>Literature Club!</h1>
+                    <p>Unofficial, fan-made web port</p>
+                </div>
+            </header>
+
+            <section id="play">
+                <div id="import">
+                    <h2>Choose the game</h2>
+                    <p>This site doesn't contain DDLC. Download it for free from <a href="https://ddlc.moe" target="_blank" rel="noopener">ddlc.moe</a> (the version for <b>Windows</b> or <b>Mac</b>), and choose the ZIP file here once.</p>
+                    <p class="hint">It stays on your device and isn't uploaded. You can delete the ZIP file after that.</p>
+                    <p class="iosHint" hidden><b>On an iPhone or iPad:</b> add this page to your Home Screen first, and choose the file there. The app has its own storage.</p>
+                    <button class="big" data-do="importDDLC">Choose the ZIP file</button>
+                    <p class="importText" role="status"></p>
+                </div>
+                <div id="ready">
+                <h2>How do you want to play?</h2>
+                <div id="devices">
+                    <button data-start="mobile">
+                        <svg viewBox="0 0 48 32"><rect x="3" y="4" width="42" height="24" rx="4.5" /><path d="M8.5 13v6" /></svg>
+                        <b>Mobile</b><small>Big text, touch menu</small>
+                    </button>
+                    <button data-start="pc">
+                        <svg viewBox="0 0 48 32"><rect x="8" y="3" width="32" height="20" rx="2.5" /><path d="M24 23v5M15 29h18" /></svg>
+                        <b>PC</b><small>Like the original</small>
+                    </button>
+                </div>
+                <div id="graphics" role="group" aria-label="Graphics">
+                    <span>Graphics</span>
+                    <button data-preset="low" data-text="Low: saves battery and memory.">Low</button><button data-preset="mid" data-text="Medium: Full HD, smooth.">Medium</button><button data-preset="high" data-text="High: everything your screen can show.">High (Original)</button>
+                </div>
+                <p id="graphicsText" class="hint"></p>
+                <p class="saved"></p>
+                </div>
+                <div id="homeHint" hidden>
+                    <p id="homeHintIOS"><b>Play it like an app, also without internet:</b> tap <svg viewBox="0 0 24 24" aria-label="Share"><path d="M12 15V3M8 6.5L12 2.5l4 4M7 10H5v11h14V10h-2" /></svg> <b>Share</b>, then <b>Add to Home Screen</b>. Open it there once while you&rsquo;re online.</p>
+                    <p id="homeHintOther"><b>Play it like an app:</b> choose <b>Add to Home screen</b> in the menu of your browser.</p>
+                    <button id="installButton" hidden>Add to Home screen</button>
+                </div>
+            </section>
+
+            <section id="legal">
+                <h2>&#9888; This is a fan-made port, not an official release</h2>
+                <p><b>Doki Doki Literature Club! belongs to Team Salvato</b>, and so do its story, characters, art and music. This website doesn't own any of it.</p>
+                <p>It's an unofficial, non-commercial port, made by a fan for learning purposes. It isn't made, approved or supported by Team Salvato and has no connection to them.</p>
+                <p>Please get the official game: it's free at <a href="https://ddlc.moe" target="_blank" rel="noopener">ddlc.moe</a> and on Steam. You can support its creators by buying <i>Doki Doki Literature Club Plus!</i></p>
+                <p><b>Content warning:</b> the game contains very disturbing scenes. It's not for children (13+), and not for you if you're easily upset. If you live with anxiety or depression, please read the <a href="https://ddlc.moe/warning.html" target="_blank" rel="noopener">content warnings</a> first.</p>
+            </section>
+        </main>
+    </div>
+
+    <!-- Loading, and leaving -->
+
+    <div id="loading" hidden>
+        <div>
+            <p id="loadingText">Loading…</p>
+            <div id="loadingTrack"><div id="loadingBar"></div></div>
+            <p class="small">The first time takes longer. After that, the game starts from your device.</p>
+            <p class="small">Unofficial, fan-made web port. Doki Doki Literature Club! belongs to Team Salvato.</p>
+        </div>
+    </div>
+
+    <div id="exit" hidden>
+        <div>
+            <h2>The game has closed.</h2>
+            <p>Tap or click to open it again.</p>
+        </div>
+    </div>
+
+    <!-- The menu of the port -->
+
+    <div id="menuPanel" class="panel" hidden>
+        <div class="scroll">
+            <button class="close" data-do="close" aria-label="Close">&times;</button>
+
+            <h3>Story</h3>
+            <div class="grid four">
+                <button data-act="1">Act 1</button><button data-act="2">Act 2</button><button data-act="3">Act 3</button><button data-act="4">Act 4</button>
+            </div>
+            <div class="grid">
+                <button data-do="next">Skip to the next choice</button>
+                <button data-do="folder">Game folder (characters)</button>
+            </div>
+
+            <h3>Play on</h3>
+            <div class="grid">
+                <button data-device="mobile">Mobile</button><button data-device="pc">PC</button>
+            </div>
+
+            <h3>Graphics</h3>
+            <div class="grid three">
+                <button data-graphics="low">Low</button><button data-graphics="mid">Medium</button><button data-graphics="high">High (Original)</button>
+            </div>
+
+            <h3>More</h3>
+            <div class="grid">
+                <button class="wide" data-do="home">&lsaquo; All games</button>
+                <button data-do="fullscreen" id="fullscreenButton">Full screen</button>
+                <button data-do="fps">Show frame rate</button>
+                <button data-do="about">About this port</button>
+                <button data-do="log">Save the error log</button>
+                <button data-do="erase" class="danger">Erase everything</button>
+            </div>
+            <p class="saved small"></p>
+            <p class="small">Unofficial, fan-made port. Doki Doki Literature Club! belongs to Team Salvato. Powered by Ren'Py.</p>
+        </div>
+    </div>
+
+    <div id="folderPanel" class="panel" hidden>
+        <div class="scroll">
+            <button class="close" data-do="close" aria-label="Close">&times;</button>
+            <h2>Game folder</h2>
+            <p>These are the files you would find in the folder of the PC version. If you delete one, it stays deleted.</p>
+            <ul id="folderList"></ul>
+        </div>
+    </div>
+
+    <div id="aboutPanel" class="panel" hidden>
+        <div class="scroll">
+            <button class="close" data-do="close" aria-label="Close">&times;</button>
+            <div id="aboutText"></div>
+            <p class="small">Powered by <a href="https://www.renpy.org" target="_blank" rel="noopener">Ren'Py</a>. Based on <a href="https://github.com/allclientry/ddlc-web" target="_blank" rel="noopener">ddlc-web</a> by allclientry.</p>
+        </div>
+    </div>
+
+    <div id="noticePanel" class="panel" data-keep="1" hidden>
+        <div class="scroll">
+            <h2>Before you play</h2>
+            <p><b>This is an unofficial, non-commercial fan project.</b> It isn't made, approved or supported by Team Salvato or by the makers of any mod. Doki Doki Literature Club! belongs to Team Salvato, and every mod belongs to its makers.</p>
+            <p><b>No games in here.</b> This site is only a player. You choose files that you have downloaded yourself. They stay on your device, are never uploaded, and you're responsible for them.</p>
+            <p><b>Not for children (13+).</b> DDLC and its mods show depression, self-harm, suicide and disturbing scenes. Please read the <a href="https://ddlc.moe/warning.html" target="_blank" rel="noopener">content warnings</a>, and finish the official game first.</p>
+            <div class="row"><button class="main" data-do="noticed">I understand</button></div>
+        </div>
+    </div>
+
+    <div id="askPanel" class="panel" data-keep="1" hidden>
+        <div>
+            <h2 id="askTitle"></h2>
+            <p id="askText"></p>
+            <div class="row">
+                <button id="askNo">Cancel</button>
+                <button id="askYes" class="main">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="errorPanel" class="panel" data-keep="1" hidden>
+        <div>
+            <h2>Something went wrong</h2>
+            <p id="errorText"></p>
+            <div class="row">
+                <button data-do="erase">Erase everything</button>
+                <button data-do="reload" class="main">Try again</button>
+            </div>
+        </div>
+    </div>
+
+</body>
+
+</html>

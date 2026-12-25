@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en" data-corner="0" data-running="0" data-mouse="0">
+
+<head>
+    <meta charset="utf-8">
+    <title>Monika After Story (web player)</title>
+    <meta name="description" content="Unofficial web player for Monika After Story, a fan-made mod for Doki Doki Literature Club! by Team Salvato.">
+    <meta name="robots" content="noindex">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="DDLC">
+    <meta name="theme-color" content="#000000">
+    <link rel="manifest" href="../manifest.json">
+    <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+    <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png" sizes="180x180">
+    <link rel="stylesheet" href="player.css?v=4">
+    <script src="importer.js?v=4" data-site="../"></script>
+    <script src="player.js?v=4"></script>
+</head>
+
+<body>
+
+    <!-- The game -->
+
+    <div id="insets"></div>
+    <div id="stage"><canvas id="canvas" tabindex="-1" hidden oncontextmenu="event.preventDefault()"></canvas></div>
+
+    <button id="menuButton" data-do="menu" aria-label="Web port menu">&#8801;</button>
+    <div id="fps" hidden></div>
+    <div id="waiting" role="status" hidden></div>
+
+    <div id="nameBox" hidden>
+        <form id="nameForm" autocomplete="off">
+            <label for="nameField">Type here</label>
+            <div class="row">
+                <input id="nameField" maxlength="80" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="done">
+                <button type="submit">OK</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- The start page -->
+
+    <div id="intro" class="scroll">
+        <button class="back" data-do="home">&lsaquo; All games</button>
+        <main>
+            <header>
+                <img src="icons/icon-192.png" width="192" height="192" alt="">
+                <div>
+                    <h1>Monika <br>After Story</h1>
+                    <p>Unofficial web player</p>
+                </div>
+            </header>
+
+            <section id="play">
+                <div id="needDDLC" hidden>
+                    <h2>DDLC is missing</h2>
+                    <p>This mod needs the pictures, the music and the sounds of DDLC. Please add the game once, it's free. Your save files are still there.</p>
+                    <p><a class="big" href="../index.html#ddlc">Add DDLC</a></p>
+                </div>
+                <h2>How do you want to visit her?</h2>
+                <div id="devices">
+                    <button data-start="mobile">
+                        <svg viewBox="0 0 48 32"><rect x="3" y="4" width="42" height="24" rx="4.5" /><path d="M8.5 13v6" /></svg>
+                        <b>Mobile</b><small>Big text, touch menu</small>
+                    </button>
+                    <button data-start="pc">
+                        <svg viewBox="0 0 48 32"><rect x="8" y="3" width="32" height="20" rx="2.5" /><path d="M24 23v5M15 29h18" /></svg>
+                        <b>PC</b><small>Like the original</small>
+                    </button>
+                </div>
+                <div id="graphics" role="group" aria-label="Graphics">
+                    <span>Graphics</span>
+                    <button data-preset="low" data-text="Low: saves battery and memory.">Low</button><button data-preset="mid" data-text="Medium: Full HD, smooth.">Medium</button><button data-preset="high" data-text="High: everything your screen can show.">High (Original)</button>
+                </div>
+                <p id="graphicsText" class="hint"></p>
+                <p class="saved"></p>
+                <div id="homeHint" hidden>
+                    <p id="homeHintIOS"><b>Play it like an app, also without internet:</b> tap <svg viewBox="0 0 24 24" aria-label="Share"><path d="M12 15V3M8 6.5L12 2.5l4 4M7 10H5v11h14V10h-2" /></svg> <b>Share</b>, then <b>Add to Home Screen</b>. Open it there once while you&rsquo;re online.</p>
+                    <p id="homeHintOther"><b>Play it like an app:</b> choose <b>Add to Home screen</b> in the menu of your browser.</p>
+                    <button id="installButton" hidden>Add to Home screen</button>
+                </div>
+            </section>
+
+            <section id="legal">
+                <h2>&#9888; This is a fan-made player, not an official release</h2>
+                <p><b>Monika After Story belongs to the Monika After Story team</b>: <a href="https://www.monikaafterstory.com" target="_blank" rel="noopener">monikaafterstory.com</a>. This site doesn't contain the mod. Your browser downloads it from the <a href="https://github.com/Monika-After-Story/MonikaModDev" target="_blank" rel="noopener">official repository</a> of its makers (version 0.13.0, still in development). They have nothing to do with this player, so please don't report its problems to them.</p>
+                <p><b>Doki Doki Literature Club! belongs to Team Salvato.</b> Monika After Story is a fan work that isn't affiliated with Team Salvato. Please finish the official game first, it's free at <a href="https://ddlc.moe" target="_blank" rel="noopener">ddlc.moe</a>.</p>
+                <p><b>Content warning:</b> like the original, this isn't for children (13+), and not for you if you're easily upset. See the <a href="https://ddlc.moe/warning.html" target="_blank" rel="noopener">content warnings</a>.</p>
+            </section>
+        </main>
+    </div>
+
+    <!-- Loading, and leaving -->
+
+    <div id="loading" hidden>
+        <div>
+            <p id="loadingText">Loading…</p>
+            <div id="loadingTrack"><div id="loadingBar"></div></div>
+            <p class="small">The first time takes a few minutes. Please keep this page open. After that, the game starts from your device.</p>
+            <p class="small">Unofficial web player. Monika After Story is made by the Monika After Story team, Doki Doki Literature Club! by Team Salvato.</p>
+        </div>
+    </div>
+
+    <div id="exit" hidden>
+        <div>
+            <h2>See you soon!</h2>
+            <p>Everything is saved. Tap or click to come back.</p>
+        </div>
+    </div>
+
+    <!-- The menu of the port -->
+
+    <div id="menuPanel" class="panel" hidden>
+        <div class="scroll">
+            <button class="close" data-do="close" aria-label="Close">&times;</button>
+
+            <h3>Monika</h3>
+            <div class="grid">
+                <button class="wide" data-do="folder">Give her a present (folder &ldquo;characters&rdquo;)</button>
+            </div>
+
+            <h3>Play on</h3>
+            <div class="grid">
+                <button data-device="mobile">Mobile</button><button data-device="pc">PC</button>
+            </div>
+
+            <h3>Graphics</h3>
+            <div class="grid three">
+                <button data-graphics="low">Low</button><button data-graphics="mid">Medium</button><button data-graphics="high">High (Original)</button>
+            </div>
+
+            <h3>More</h3>
+            <div class="grid">
+                <button class="wide" data-do="home">&lsaquo; All games</button>
+                <button data-do="fullscreen" id="fullscreenButton">Full screen</button>
+                <button data-do="fps">Show frame rate</button>
+                <button data-do="about">About this player</button>
+                <button data-do="log">Save the error log</button>
+                <button data-do="erase" class="danger">Erase everything</button>
+            </div>
+            <p class="saved small"></p>
+            <p class="small">Unofficial web player. Powered by Ren'Py.</p>
+        </div>
+    </div>
+
+    <div id="folderPanel" class="panel" hidden>
+        <div class="scroll">
+            <button class="close" data-do="close" aria-label="Close">&times;</button>
+            <h2>The folder "characters"</h2>
+            <p>To give Monika a present, you put a file into this folder. Type what it is, for example <i>roses</i> or <i>coffee</i>.</p>
+            <form id="giftForm" class="row" autocomplete="off">
+                <input id="giftField" maxlength="60" placeholder="roses" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+                <button type="submit" class="main">Give</button>
+            </form>
+            <ul id="folderList"></ul>
+            <button class="wide" data-do="addfile">Add a file from this device</button>
+            <input id="fileInput" type="file" multiple hidden>
+        </div>
+    </div>
+
+    <div id="aboutPanel" class="panel" hidden>
+        <div class="scroll">
+            <button class="close" data-do="close" aria-label="Close">&times;</button>
+            <div id="aboutText"></div>
+            <p class="small">Powered by <a href="https://www.renpy.org" target="_blank" rel="noopener">Ren'Py</a>.</p>
+        </div>
+    </div>
+
+    <div id="askPanel" class="panel" data-keep="1" hidden>
+        <div>
+            <h2 id="askTitle"></h2>
+            <p id="askText"></p>
+            <div class="row">
+                <button id="askNo">Cancel</button>
+                <button id="askYes" class="main">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="errorPanel" class="panel" data-keep="1" hidden>
+        <div>
+            <h2>Something went wrong</h2>
+            <p id="errorText"></p>
+            <div class="row">
+                <button data-do="erase">Erase everything</button>
+                <button data-do="reload" class="main">Try again</button>
+            </div>
+        </div>
+    </div>
+
+</body>
+
+</html>
