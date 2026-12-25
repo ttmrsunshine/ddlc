@@ -399,19 +399,21 @@
             file: base(path),
             act: count(t, SCENES.act),
             touch: count(t, SCENES.touch),
+            // These are detector-internal clothing/action matches, not proof of
+            // sexual content. Keep them out of user-facing diagnostic totals.
             undress: count(t, SCENES.undress),
             intimate: count(t, INTIMATE),
         }));
-        const byScript = all.filter(x => x.act || x.touch || x.undress || x.intimate)
-          .sort((a, b) => (b.act * 3 + b.touch * 2 + b.undress + b.intimate) - (a.act * 3 + a.touch * 2 + a.undress + a.intimate))
-          .slice(0, 8);
         return {
             scripts: scripts.length,
             act: all.reduce((n, x) => n + x.act, 0),
             touch: all.reduce((n, x) => n + x.touch, 0),
-            undress: all.reduce((n, x) => n + x.undress, 0),
-            intimate: all.reduce((n, x) => n + x.intimate, 0),
-            byScript,
+            // Only report the two contextual evidence categories. Clothing
+            // vocabulary is too ambiguous to present as a content classification.
+            byScript: all.filter(x => x.act || x.touch)
+              .map(({file, act, touch}) => ({file, act, touch}))
+              .sort((a, b) => (b.act * 3 + b.touch * 2) - (a.act * 3 + a.touch * 2))
+              .slice(0, 8),
         };
     }
 
