@@ -440,7 +440,8 @@
                 const words = { act: new Set(), touch: new Set(), undress: new Set() };
                 for (let k = i; k < hits.length && hits[k][0] - hits[i][0] < NEAR; k++) words[hits[k][1]].add(hits[k][2]);
                 const act = words.act.size, touch = words.touch.size, undress = words.undress.size;
-                if ((act + touch >= 1 && undress + touch >= 1 && act * 2 + touch * 2 + undress >= 4) || act >= 3) return 'there is a scene in ' + base(path);
+                // A scene needs an act signal plus both a touch signal and a separate undressing signal. This avoids blocking scripts merely because several explicit terms appear in unrelated dialogue.
+                if (act >= 1 && touch >= 1 && undress >= 1 && act * 2 + touch * 2 + undress >= 4) return 'there is a scene in ' + base(path);
             }
         }
         return null;
