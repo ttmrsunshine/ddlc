@@ -375,7 +375,6 @@
      * students at a high school.
      ***************************************************************************/
 
-    const NOT_THESE = /exit[ _]*music|blue[ _]*skies|doki[: _]*salvation|the normal v(n|isual novel)/i;
 
     // Words that belong to such scenes. A single one says nothing: DDLC and many mods
     // talk about difficult things.
@@ -693,6 +692,6 @@
         MODS, PACK, DDLC,
         saveBase: async (files) => put(await caches.open(DDLC), PACK, pack(files)),
         why: (e) => (e instanceof Problem ? e.message : e && e.name === 'QuotaExceededError' ? 'There isn\'t enough free space on this device.' : 'Something went wrong: ' + ((e && e.message) || e)),
-        _test: { tooSexual, NOT_THESE, readZip, readRpa, readAll, scriptText, findName, findGame, unpack },
+        _test: { tooSexual, readZip, readRpa, readAll, scriptText, findName, findGame, unpack },
     };
 })();
