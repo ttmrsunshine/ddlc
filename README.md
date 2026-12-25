@@ -21,17 +21,17 @@
 
 ## How to play
 
-1. Download DDLC from [ddlc.moe](https://ddlc.moe) (the version for Windows or Mac), tap **+** on Home and
-   choose the ZIP file. This is only needed once.
-2. For a mod, tap **+** and choose its ZIP file (the version for PC), for example from
-   [dokimods.me](https://dokimods.me/mods). The player finds the name and the logo by itself.
-3. Tap the game and choose **Mobile** or **PC**.
+1. Download DDLC from [ddlc.moe](https://ddlc.moe) (the version for Windows or Mac). This is only needed once.
+2. Download a mod if you like (the version for PC), for example from [dokimods.me](https://dokimods.me/mods).
+3. Tap **+** and choose the ZIP files, also several at once and in any order. The player finds out what they are, and
+   takes the name and the logo from them. A ZIP file inside a ZIP file and an Android version (`.apk`) work, too.
+4. Tap the game and choose **Mobile** or **PC**.
 
 *Monika After Story* by the [Monika After Story team](https://www.monikaafterstory.com) and *Doki Doki Encore* by
 jkroth1987 and the Encore team are open source. The browser downloads them from the repositories of their makers
 ([Monika After Story](https://github.com/Monika-After-Story/MonikaModDev),
-[Encore](https://github.com/jkroth1987/DDEncore)), so they don't need a ZIP file: tap **+** and then
-*Add*. They need DDLC, too.
+[Encore](https://github.com/jkroth1987/DDEncore)), so they don't need a ZIP file: tap
+*Add* on Home. They need DDLC, too.
 
 The ZIP files can be deleted after that. Everything is kept in the storage of the browser, so it's gone if the data of
 the browser is deleted. On an iPhone or iPad, add the page to the Home Screen first: the app has its own storage.
@@ -46,6 +46,7 @@ Most mods were made with Ren'Py 6 and Python 2 for computers. The player adapts 
 * It adds the scripts of DDLC that a mod relies on
 * It adds the mobile version: a big textbox with the picture of the mod, and a touch menu
 * It lets the graphics chip put the characters together, which is faster and needs much less memory
+* If a mod makes a mistake while it runs, it goes on where that's possible instead of stopping
 * It loads pictures and music only when they're needed
 
 Not every mod works. **Mods with sexual scenes are refused:** the characters are high school students.
@@ -68,8 +69,8 @@ Not every mod works. **Mods with sexual scenes are refused:** the characters are
 | `index.html`, `port.css`, `port.js` | Home, the page for adding mods, and the page around DDLC |
 | `player.html`, `player.css`, `player.js` | the page around the mods |
 | `importer.js` | reads the ZIP files and Ren'Py's archives, and keeps what's inside in the browser |
-| `renpy-pre.js`, `engine-pre.js`, `renpy-13.js`, `renpy.wasm`, `renpy.data` | the Ren'Py engine for the web |
-| `game-13.zip` | the Python part of the engine, and what the player adds to the games |
+| `renpy-pre.js`, `engine-pre.js`, `renpy-14.js`, `renpy.wasm`, `renpy.data` | the Ren'Py engine for the web |
+| `game-14.zip` | the Python part of the engine, and what the player adds to the games |
 | `afterstory/`, `encore/` | the players for *Monika After Story* and *Doki Doki Encore* |
 | `service-worker.js`, `pwa_catalog.json` | playing without internet |
 | `src/` | the source of what was changed in the engine, and `build.py`, which puts it into the archive |

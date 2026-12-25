@@ -362,6 +362,61 @@ def drop_modules():
                 os.unlink(i)
 
 
+def find_missing(texts):
+    """
+    Modules that a mod can't do without, and that aren't there. (If it can do
+    without them, the import is inside of a "try".)
+    """
+
+    import importlib.util
+
+    folder = GAME + "/python-packages/"
+    rv = set()
+
+    for text in texts:
+        lines = text.split("\n")
+
+        for i, line in enumerate(lines):
+            m = re.match(r"^\s*(?:\$\s*)?(?:import\s+([\w., ]+?)(?:\s+as\s+\w+)?|from\s+(\w[\w.]*)\s+import\s+.+)\s*$", line)
+
+            if not m:
+                continue
+
+            before = [j.strip() for j in lines[max(0, i - 4):i]]
+
+            if "try:" in before:
+                continue
+
+            for name in (m.group(1) or m.group(2)).split(","):
+                name = name.strip().split(" ")[0].split(".")[0]
+
+                if not name or name in sys.modules or name in ("renpy", "store", "pygame", "pygame_sdl2"):
+                    continue
+
+                if os.path.exists(folder + name) or os.path.exists(folder + name + ".py") or os.path.exists(GAME + "/" + name + ".py"):
+                    continue
+
+                try:
+                    there = importlib.util.find_spec(name) is not None
+                except Exception:
+                    there = False
+
+                if not there:
+                    rv.add(name)
+
+    return sorted(rv)
+
+
+MISSING_FILE = GAME + "/cache/missing_modules.txt"
+
+
+def add_missing():
+    if os.path.exists(MISSING_FILE):
+        for name in read(MISSING_FILE).split():
+            log("no module:", name)
+            sys.modules[name] = Nothing(name)
+
+
 def prepare_mod():
     drop_modules()
     make_text([i for i in scripts(GAME, ".rpyc") + scripts(GAME, ".rpymc") if not os.path.exists(i[:-1])])
@@ -388,6 +443,9 @@ def prepare_mod():
         texts.append(text)
 
     adapt_mobile(texts)
+
+    os.makedirs(GAME + "/cache", exist_ok=True)
+    write(MISSING_FILE, "\n".join(find_missing(texts)))
 
 
 # In Python 2, 5 / 2 is 2.
@@ -536,7 +594,44 @@ def fix_parser():
     """
 
     parser = renpy.parser
-    old_parse = parser.parse
+    real_parse = parser.parse
+
+    def old_parse(fn, filedata, linenumber):
+        """
+        Also finds the mistakes in the Python parts, which would only be noticed
+        after all scripts have been read.
+        """
+
+        script = renpy.game.script
+        before = len(script.all_pycode) if script else 0
+
+        rv = real_parse(fn, filedata, linenumber)
+
+        if rv is None or script is None or filedata is not None or not fn.startswith(GAME + "/"):
+            return rv
+
+        for code in script.all_pycode[before:]:
+            compiler = {
+                "exec": renpy.python.py_compile_exec_bytecode,
+                "hide": renpy.python.py_compile_hide_bytecode,
+                "eval": renpy.python.py_compile_eval_bytecode,
+            }.get(code.mode, None)
+
+            if compiler is None:
+                continue
+
+            try:
+                compiler(code.source, filename=code.location[0], lineno=code.location[1], py=code.py)
+            except SyntaxError as e:
+                parser.parse_errors.append('File "%s", line %s: %s' % (fn, e.lineno or code.location[1], e.msg))
+            except Exception:
+                pass
+
+        if parser.parse_errors:
+            del script.all_pycode[before:]
+            return None
+
+        return rv
 
     def parse(fn, filedata=None, linenumber=1):
 
@@ -619,6 +714,9 @@ def fix_texts():
         try:
             return old_get_field(self, field_name, args, kwargs)
         except (KeyError, NameError, IndexError):
+            if picture[0]:
+                raise
+
             store = renpy.store.__dict__
 
             for name in store:
@@ -629,6 +727,21 @@ def fix_texts():
             return ("[" + field_name + "]", kwargs), field_name
 
     Formatter.get_field = get_field
+
+    # The names of pictures have to be right, others try again without them.
+    picture = [False]
+    old_dynamic = renpy.easy.dynamic_image
+
+    def dynamic_image(*args, **kwargs):
+        before = picture[0]
+        picture[0] = True
+
+        try:
+            return old_dynamic(*args, **kwargs)
+        finally:
+            picture[0] = before
+
+    renpy.easy.dynamic_image = dynamic_image
 
 
 def fix_names():
@@ -679,10 +792,112 @@ def fix_files():
 
     renpy.exports.file = file
 
+    # "a//b.png" is fine on a computer, but here it has to be the exact name.
+    loader = renpy.loader
+    old_core = loader.loadable_core
+    loader.loadable_core = lambda name: old_core(re.sub("/+", "/", name))
+
+    # Pictures and music are only loaded when they are needed, so the scripts of
+    # a game that look for them with the functions of Python wouldn't see them.
+    # The engine itself needs the real answers.
+    folders = { }
+
+    def inside(path):
+        """
+        The name of a file or folder in the game folder, or None.
+        """
+
+        try:
+            path = os.path.normpath(os.path.join(os.getcwd(), str(path)))
+        except Exception:
+            return None
+
+        base = os.path.normpath(renpy.config.gamedir)
+
+        if path == base:
+            return ""
+
+        return path[len(base) + 1:] if path.startswith(base + "/") else None
+
+    def scan():
+        if not folders:
+            folders[""] = (set(), set())
+
+            for name in list(loader.remote_files):
+                parts = name.split("/")
+
+                for i in range(1, len(parts)):
+                    parent = "/".join(parts[:i - 1])
+                    folders.setdefault(parent, (set(), set()))[0].add(parts[i - 1])
+                    folders.setdefault("/".join(parts[:i]), (set(), set()))
+
+                folders["/".join(parts[:-1])][1].add(parts[-1])
+
+        return folders
+
+    def from_game():
+        return str(sys._getframe(2).f_globals.get("__name__", "")).startswith("store")
+
+    real_isfile, real_isdir, real_exists = os.path.isfile, os.path.isdir, os.path.exists
+    real_listdir, real_walk = os.listdir, os.walk
+
+    def isfile(path):
+        return real_isfile(path) or (from_game() and inside(path) in loader.remote_files)
+
+    def isdir(path):
+        return real_isdir(path) or (from_game() and inside(path) in scan())
+
+    def exists(path):
+        if real_exists(path):
+            return True
+
+        if not from_game():
+            return False
+
+        name = inside(path)
+        return name in loader.remote_files or name in scan()
+
+    def listdir(path="."):
+        if not from_game() or inside(path) not in scan():
+            return real_listdir(path)
+
+        dirs, files = scan()[inside(path)]
+        return sorted(dirs | files | set(real_listdir(path) if real_isdir(path) else [ ]))
+
+    def walk(top, topdown=True, onerror=None, followlinks=False):
+        if not from_game() or inside(top) not in scan():
+            return real_walk(top, topdown, onerror, followlinks)
+
+        return walk_game(top, topdown)
+
+    def walk_game(top, topdown):
+        dirs, files = scan().get(inside(top), (set(), set()))
+        dirs, files = set(dirs), set(files)
+
+        for i in (real_listdir(top) if real_isdir(top) else [ ]):
+            (dirs if real_isdir(os.path.join(top, i)) else files).add(i)
+
+        dirs, files = sorted(dirs), sorted(files)
+
+        if topdown:
+            yield top, dirs, files
+
+        for i in dirs:
+            for j in walk_game(os.path.join(top, i), topdown):
+                yield j
+
+        if not topdown:
+            yield top, dirs, files
+
+    os.path.isfile, os.path.isdir, os.path.exists = isfile, isdir, exists
+    os.listdir, os.walk = listdir, walk
+
 
 def fix_pictures():
     """
-    If a picture is missing, the rest of the game still works.
+    A missing picture of a menu doesn't matter. For everything else, it's a
+    mistake like any other: a character is made of several pictures, and must
+    never be shown with parts missing.
     """
 
     Image = renpy.display.im.Image
@@ -692,13 +907,20 @@ def fix_pictures():
         try:
             return old_load(self, *args, **kwargs)
         except EnvironmentError as e:
-            if "find file" not in str(e):
+            if "find file" not in str(e) or not str(self.filename).lstrip("/").startswith("gui/"):
                 raise
 
             log("no picture:", self.filename)
             return renpy.display.pgrender.surface((16, 16), True)
 
     Image.load = load
+
+    # This was a list in older versions.
+    class Attributes(dict):
+        def append(self, name):
+            self[name if isinstance(name, tuple) else (name,)] = True
+
+    renpy.display.image.image_attributes.default_factory = Attributes
 
     Dynamic = renpy.display.image.DynamicImage
     old_find = Dynamic.find_target
@@ -707,7 +929,7 @@ def fix_pictures():
         try:
             return old_find(self, *args, **kwargs)
         except Exception as e:
-            if "could not find image" not in str(e):
+            if "could not find image" not in str(e) or not all(str(i).lstrip("/").startswith("gui/") for i in self.name):
                 raise
 
             log("no picture:", self.name)
@@ -715,6 +937,37 @@ def fix_pictures():
             return True
 
     Dynamic.find_target = find_target
+
+
+def fix_errors():
+    """
+    When something in a mod goes wrong, the story goes on with the next line,
+    instead of showing a page full of technical details. If that doesn't help, the
+    details are shown after all.
+    """
+
+    error = renpy.display.error
+    old_report = error.report_exception
+    seen = {}
+
+    def report_exception(short, full, traceback_fn):
+        context = renpy.game.context()
+        key = str(short)
+        seen[key] = seen.get(key, 0) + 1
+
+        possible = context.init_phase or renpy.game.context(-1).next_node is not None
+
+        if possible and seen[key] < 4 and len(seen) < 40:
+            log("skipped after a mistake:", key.strip().replace("\n", " | ")[-400:])
+            return False
+
+        # Otherwise, "Ignore" would show characters with parts missing.
+        renpy.display.im.images_to_ignore.clear()
+        renpy.display.im.ignored_images.clear()
+
+        return old_report(short, full, traceback_fn)
+
+    error.report_exception = report_exception
 
 
 def movie_cutscene(filename, delay=None, loops=0, stop_music=True):
@@ -769,16 +1022,21 @@ def prepare():
         add_modules()
         fix_parser()
         fix_texts()
+        fix_errors()
 
         if python2:
             fix_division()
 
     # Is it done already?
     if port.js_string("window.ddlcPrepared ? '1' : ''"):
+        if is_mod:
+            add_missing()
+
         return
 
     if is_mod:
         prepare_mod()
+        add_missing()
     else:
         make_text(scripts(GAME, ".rpyc"))
         patch_ddlc(GAME)

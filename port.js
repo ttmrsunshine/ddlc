@@ -9,8 +9,8 @@
 
     // The page, and the files of the engine it belongs to. The same numbers are in
     // service-worker.js, and the first one is in index.html, too.
-    const VERSION = '20';
-    const BUILD = '13';
+    const VERSION = '21';
+    const BUILD = '14';
     const ENGINE = 'renpy-' + BUILD + '.js';
     const GAME_ZIP = 'game-' + BUILD + '.zip';
     window.ddlcGameZip = GAME_ZIP;
@@ -793,9 +793,9 @@
 
     let leaving = false;
 
-    // The page has three views: Home with all games, the start page of DDLC
-    // (#ddlc), and the page where mods are added (#add). Restarting the game keeps the address, so it stays there.
-    const showView = () => { document.documentElement.dataset.view = { '#ddlc': 'ddlc', '#add': 'add' }[location.hash] || 'home'; };
+    // The page has two views: Home with all games, and (with #ddlc) the start
+    // page of DDLC. Restarting the game keeps the address, so it stays there.
+    const showView = () => { document.documentElement.dataset.view = location.hash === '#ddlc' ? 'ddlc' : 'home'; };
     showView();
 
     const homeAddress = () => location.pathname + location.search;
@@ -1310,7 +1310,7 @@
     let lastTouch = 0;
     document.addEventListener('touchend', (e) => {
         const now = Date.now();
-        if (now - lastTouch < 350 && !e.target.closest('input, button, a, .panel, #intro, #home, #add')) e.preventDefault();
+        if (now - lastTouch < 350 && !e.target.closest('input, button, a, .panel, #intro, #home')) e.preventDefault();
         lastTouch = now;
     }, { passive: false });
 
@@ -1327,8 +1327,7 @@
         log: () => { if (needGame()) window.FSDownload('/log.txt', 'text/plain'); },
         erase: eraseEverything,
         home: goHome,
-        importDDLC: () => $('ddlcFile').click(),
-        importMod: () => $('modFile').click(),
+        add: () => $('gameFile').click(),
         addFree: (b) => toggleFree(b.dataset.free),
         noticed: () => { settings.set('ddlc_notice', '1'); closePanels(); },
         reload: () => { leaving = true; location.reload(); },
@@ -1351,19 +1350,22 @@
             else ask('No internet', 'Open this game once with internet. After that, it also works without.');
         });
 
-        // ---- The mods, and the games that are chosen from a ZIP file ----
+        // ---- The games on this device ----
+
+        const showEmpty = () => { $('ddlcState').textContent = $('ddlcState').className ? '\u2713' : '1'; };
 
         const showBase = async () => {
             const there = await ddlcImport.base();
             document.documentElement.dataset.ddlc = there ? '1' : '0';
             $('ddlcTile').hidden = !there;
+            $('ddlcState').className = there ? 'done' : '';
             showEmpty();
             if (there) saveEverything();
             return there;
         };
 
         const showMods = async () => {
-            for (const el of document.querySelectorAll('.app.mod')) el.remove();
+            const tiles = [];
             for (const m of await ddlcImport.mods()) {
                 const a = document.createElement('a');
                 a.className = 'app mod';
@@ -1375,15 +1377,14 @@
                 const name = document.createElement('b');
                 name.textContent = m.name;
                 a.append(img, name);
-                $('addTile').before(a);
+                tiles.push(a);
             }
-            showEmpty();
+            for (const el of document.querySelectorAll('.app.mod')) el.remove();
+            $('addTile').before(...tiles);
         };
 
-        const showEmpty = () => { $('empty').hidden = !!document.querySelector('.app:not(#addTile):not([hidden])'); };
-
-        // Two mods are open source, and downloaded from their makers. They're only on
-        // Home if somebody has added them.
+        // Two mods are open source, and downloaded from their makers. They're only
+        // there if somebody has added them.
         const FREE = { afterstory: ['Monika After Story', /^(mas-app-|after-story-files$)/], encore: ['Doki Doki Encore!', /^encore-/] };
         const added = (n) => settings.get('ddlc_added_' + n, '') === '1';
         const showFree = () => {
@@ -1391,69 +1392,76 @@
                 document.querySelector('.app[data-app="' + n + '"]').hidden = !added(n);
                 document.querySelector('[data-free="' + n + '"]').textContent = added(n) ? 'Remove' : 'Add';
             }
-            showEmpty();
         };
         toggleFree = async (n) => {
             if (added(n)) {
                 if (!await ask('Remove ' + FREE[n][0] + '?', 'Its files are deleted from this device. Your save files are kept.', 'Remove')) return;
                 settings.remove('ddlc_added_' + n);
                 for (const c of await caches.keys()) if (FREE[n][1].test(c)) await caches.delete(c);
-                showFree();
             } else {
                 settings.set('ddlc_added_' + n, '1');
-                showFree();
-                goHome();
+                $('home').scrollTo({ top: 0, behavior: 'smooth' });
             }
+            showFree();
         };
-        showFree();
 
-        for (const el of document.querySelectorAll('.iosHint')) el.hidden = !isIOS || isStandalone();
-        const importText = (text) => { for (const el of document.querySelectorAll('.importText')) el.textContent = text; };
+        // ---- Adding games: any number of ZIP files ----
+
+        const importText = (text) => {
+            for (const el of document.querySelectorAll('.importText')) el.textContent = text;
+            $('importBox').hidden = !text;
+            const percent = /(\d+)%$/.exec(text);
+            $('importBar').style.width = (percent ? percent[1] : 0) + '%';
+        };
         let importing = false;
 
-        // The display stays on, a phone would stop working otherwise.
-        const bringIn = async (input, work) => {
-            const file = input.files[0];
-            if (!file || importing) return;
+        $('gameFile').addEventListener('change', async () => {
+            const files = [...$('gameFile').files];
+            $('gameFile').value = '';
+            if (!files.length || importing) return;
             importing = true;
             document.documentElement.dataset.importing = '1';
+            $('home').scrollTo({ top: 0 });
+
+            // The display stays on, a phone would stop working otherwise.
             let awake = null;
             try { awake = await navigator.wakeLock.request('screen'); } catch (e) { /* Not important. */ }
-            try {
-                if (!('caches' in window)) throw new Error('this browser can\'t store files. (Private windows can\'t, either.)');
-                importText('');
-                await work(file);
-            } catch (e) {
-                console.warn('import', e);
-                importText(ddlcImport.why(e));
-            } finally {
-                importing = false;
-                document.documentElement.dataset.importing = '0';
-                input.value = '';
-                if (awake) awake.release().catch(() => { });
+
+            const names = [], problems = [];
+            let last = '', ddlc = false;
+            for (const [i, file] of files.entries()) {
+                const which = files.length > 1 ? (i + 1) + '/' + files.length + ': ' : '';
+                try {
+                    if (!('caches' in window)) throw new Error('this browser can\'t store files. (Private windows can\'t, either.)');
+                    const r = await ddlcImport.add(file, (t) => importText(which + t));
+                    if (r.ddlc) { ddlc = true; names.push('Doki Doki Literature Club!'); } else {
+                        last = r.id;
+                        names.push((await ddlcImport.mods()).find((m) => m.id === r.id).name);
+                    }
+                    await showBase();
+                    await showMods();
+                } catch (e) {
+                    console.warn('import', e);
+                    problems.push((files.length > 1 ? file.name + ': ' : '') + ddlcImport.why(e));
+                }
             }
-        };
 
-        $('ddlcFile').addEventListener('change', () => bringIn($('ddlcFile'), async (file) => {
-            await ddlcImport.addDDLC(file, importText);
-            importText('');
-            await showBase();
-        }));
-
-        $('modFile').addEventListener('change', () => bringIn($('modFile'), async (file) => {
-            const id = await ddlcImport.addMod(file, importText);
-            importText('');
-            await showBase();
-            await showMods();
-            const m = (await ddlcImport.mods()).find((x) => x.id === id);
             importing = false;
             document.documentElement.dataset.importing = '0';
-            if (await ask('Added: ' + m.name, 'The mod is on this device now. You can delete the ZIP file, but keeping it is safer: if the data of the browser is deleted, the mod is gone, too.', 'Open it')) location.href = 'player.html?m=' + id;
-            else goHome();
-        }));
+            if (awake) awake.release().catch(() => { });
+            const there = await ddlcImport.base();
+            importText([...problems, names.length && !there ? 'Now add DDLC, too: the ZIP file from ddlc.moe. Mods need it.' : ''].filter(Boolean).join('\n'));
+
+            if (names.length && there && await ask('Added: ' + names.join(', '), 'It\'s on this device now. You can delete the ZIP file, but keeping it is safer: if the data of the browser is deleted, the game is gone, too.', files.length === 1 ? 'Play' : undefined) && files.length === 1) {
+                if (ddlc) location.hash = '#ddlc';
+                else location.href = 'player.html?m=' + last;
+            }
+        });
 
         window.addEventListener('beforeunload', (e) => { if (importing) { e.preventDefault(); e.returnValue = ''; } });
 
+        for (const el of document.querySelectorAll('.iosHint')) el.hidden = !isIOS || isStandalone();
+        showFree();
         epochReady.then(showBase);
         showMods();
         if (settings.get('ddlc_notice', '') !== '1') openPanel('noticePanel');

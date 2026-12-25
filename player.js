@@ -13,8 +13,8 @@
 
     // The page, and the files of the engine it belongs to. The same numbers are in
     // service-worker.js and index.html.
-    const VERSION = '20';
-    const BUILD = '13';
+    const VERSION = '21';
+    const BUILD = '14';
     const ENGINE = 'renpy-' + BUILD + '.js';
     const GAME_ZIP = 'game-' + BUILD + '.zip';
     window.ddlcGameZip = GAME_ZIP;
@@ -832,6 +832,7 @@
         $('modName').textContent = title;
         const picture = await ddlcImport.iconOf(ID);
         if (picture) $('modIcon').src = picture;
+        $('needDDLC').hidden = await ddlcImport.base();
     }
 
     function editMod() {
@@ -1008,7 +1009,7 @@
         window.ddlcPython3 = !!mod.python3;
 
         baseFiles = await ddlcImport.basePack();
-        if (!baseFiles) throw new Error('DDLC is missing. Please add it on the page \u201cAdd a game\u201d');
+        if (!baseFiles) throw new Error('DDLC is missing. Please add it on Home first');
 
         // Later, there's one file with all of it, ready to use.
         try {
@@ -1546,7 +1547,7 @@
         });
 
         showHomeHint();
-        $('installButton').addEventListener('click', () => {
+        if ($('installButton')) $('installButton').addEventListener('click', () => {
             const p = installPrompt;
             installPrompt = null;
             if (p) p.prompt();

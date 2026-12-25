@@ -3,8 +3,7 @@
  * storage of the browser. Nothing is uploaded, and nothing of it is part of
  * this site.
  *
- *   ddlcImport.addDDLC(file, progress)      the official game from ddlc.moe
- *   ddlcImport.addMod(file, progress)       a mod of it
+ *   ddlcImport.add(file, progress)          DDLC from ddlc.moe, or a mod of it
  *   ddlcImport.base()                       is DDLC there?
  *   ddlcImport.mods()                       the mods on this device
  *
@@ -84,6 +83,14 @@
 
         if (!entries.length) throw new Problem('This ZIP file is empty.');
         if (entries.some((x) => x.locked)) throw new Problem('This ZIP file has a password. Please unpack it, and pack it again without one.');
+
+        // The Android version of a mod is a ZIP file, too. All names have an "x-" there.
+        if (entries.some((x) => x.name === 'AndroidManifest.xml')) {
+            const inside = entries.filter((x) => x.name.startsWith('assets/x-'));
+            if (!inside.length) throw new Problem('This Android app isn\'t a mod of DDLC that can be read here. Please use the version for PC.');
+            for (const x of inside) x.name = x.name.slice(7).split('/').map((n) => n.replace(/^x-/, '')).join('/');
+            return inside;
+        }
         return entries;
     }
 
@@ -221,7 +228,12 @@
      * What's stored.
      ***************************************************************************/
 
-    const put = (cache, where, data) => cache.put(where, new Response(data));
+    const put = async (cache, where, data) => {
+        try { await cache.put(where, new Response(data)); } catch (e) {
+            console.error(e);
+            throw new Problem('The files couldn\'t be stored. Usually this means that there isn\'t enough free space on this device. Please free some space and try again.');
+        }
+    };
 
     async function enoughSpace(size) {
         try { await navigator.storage.persist(); } catch (e) { /* ignore */ }
@@ -255,7 +267,7 @@
     const isPicture = (p) => /\.(png|jpe?g|webp)$/i.test(p);
     const isSound = (p) => /\.(ogg|mp3|wav|opus|flac)$/i.test(p);
     const isVideo = (p) => /\.(webm|mp4|m4v|ogv|mpe?g|avi|mkv)$/i.test(p);
-    const isScript = (p) => /\.(rpyc?|rpymc?)$/i.test(p);
+    const isScript = (p) => /\.(rpyc?|rpymc?)$/i.test(p) || /_ren\.py$/i.test(p);
 
     async function pictureSize(data) {
         const v = new DataView(data.buffer, data.byteOffset, data.byteLength);
@@ -320,9 +332,10 @@
         return null;
     }
 
-    async function addDDLC(file, progress) {
-        progress('Reading the file\u2026');
-        const entries = await readZip(file);
+    // The archives of the version from ddlc.moe (1.1.1).
+    const ORIGINAL = { 'audio.rpa': 65683283, 'fonts.rpa': 1831581, 'images.rpa': 137750644, 'scripts.rpa': 2708885 };
+
+    async function addDDLC(file, progress, entries) {
         const found = findDDLC(entries);
         if (!found) throw new Problem('This isn\'t the ZIP file of DDLC. Please use the one for Windows or Mac from ddlc.moe.');
 
@@ -464,24 +477,16 @@
     const filesOf = (id) => (id === 'fallenangel' ? 'fallenangel-files' : 'mod-' + id + '-files');
     const savesOf = (id) => '/home/web_user/' + (id === 'fallenangel' ? id : 'mod-' + id);
 
-    async function addMod(file, progress) {
-        progress('Reading the file\u2026');
-        const entries = await readZip(file);
+    async function addMod(file, progress, entries) {
 
-        if (entries.some((x) => x.name === 'AndroidManifest.xml')) throw new Problem('This is an Android app. Please use the ZIP file of the mod for PC.');
         const root = findGame(entries);
-        if (root === null) {
-            const inner = entries.find((x) => /\.zip$/i.test(x.name));
-            throw new Problem(inner ? 'There\'s another ZIP file inside of this one (\u201c' + base(inner.name) + '\u201d). Please unpack this one first, and choose the inner one.'
-                : 'No Ren\'Py game was found in this ZIP file. Please choose the ZIP file of a DDLC mod for PC.');
-        }
+        if (root === null) throw new Problem('No mod was found in this file. Please choose the ZIP file of a DDLC mod for PC.');
 
         // Some come with all of DDLC.
         const full = findDDLC(entries);
-        if (!await hasBase()) {
-            let ok = false;
-            if (full) { try { await addDDLC(file, progress); ok = true; } catch (e) { console.warn('base', e); } }
-            if (!ok) throw new Problem('Please add DDLC first (see above). Mods need its pictures and its music.');
+        const isOriginal = (x) => ORIGINAL[base(x.name)] === x.size;
+        if (full && full.all.every(isOriginal) && !await hasBase()) {
+            try { await addDDLC(file, progress, entries); } catch (e) { console.warn('base', e); }
         }
 
         const SKIP = /^(cache|saves|old-game)\/|(^|\/)(\.|__MACOSX\/|thumbs\.db|desktop\.ini)|(^|\/)script_version\.|\.(rpyb|bak|psd|exe|bat|sh|dll|so|py[co]|save|log|md|pdf)$/i;
@@ -491,7 +496,7 @@
         const ownScripts = [];
 
         // DDLC's own files are here already.
-        const pack0 = await basePack();
+        const pack0 = await basePack() || new Map();
         const known = new Set(await ddlcFiles());
 
         for (const x of archives) {
@@ -507,13 +512,13 @@
             for (const x of entries) if (x.name.startsWith(up) && !SKIP.test(x.name)) found.set('../characters/' + base(x.name), { path: '../characters/' + base(x.name), size: x.size, x });
         }
 
-        const sameArchive = full && full.dir === root ? new Set(full.all) : new Set();
+        const sameArchive = new Set(pack0.size ? archives.filter(isOriginal) : []);
         // The scripts of DDLC are added by the player where they're needed.
-        const ddlcScripts = sameArchive.size && [...found.values()].some((f) => f.x && isScript(f.path));
+        const ddlcScripts = [...found.values()].some((f) => isScript(f.path) && !(f.rpa && sameArchive.has(f.rpa)));
 
         // ---- The scripts come first: is it a mod that can be played here? ----
 
-        const scripts = [...found.values()].filter((f) => isScript(f.path) && !(ddlcScripts && f.rpa && base(f.rpa.name) === 'scripts.rpa'));
+        const scripts = [...found.values()].filter((f) => isScript(f.path) && !(ddlcScripts && f.rpa && sameArchive.has(f.rpa)));
         const data = new Map();
         await readAll(file, scripts, (f, d) => { data.set(f.path, d); });
         const texts = [];
@@ -585,6 +590,44 @@
         return id;
     }
 
+    // Finds out what's in a file. Returns { ddlc: true } or { id }.
+    async function add(file, progress, depth) {
+        progress('Reading the file\u2026');
+        const entries = await readZip(file);
+
+        // Some ZIP files only have another one inside.
+        const root = findGame(entries);
+        if (root === null) {
+            const inner = entries.filter((x) => /\.(zip|apk)$/i.test(x.name)).sort((a, b) => b.size - a.size)[0];
+            if (!inner || depth > 2) {
+                const other = entries.some((x) => /\.(rar|7z)$/i.test(x.name));
+                throw new Problem(other ? 'There\'s a RAR or 7z file inside of this ZIP file. Please unpack it, and pack the folder as a ZIP file.'
+                    : 'No game was found in this file. Please choose the ZIP file of DDLC, or of a DDLC mod.');
+            }
+            progress('Unpacking\u2026');
+            const blob = await new Response(await stream(file, inner)).blob();
+            return add(new File([blob], base(inner.name)), progress, (depth || 0) + 1);
+        }
+
+        // DDLC itself: nothing but its own archives.
+        const full = findDDLC(entries);
+        if (full && full.dir === root) {
+            const more = entries.some((x) => x.name.startsWith(root) && /\.(rpa|rpyc?)$/i.test(x.name) && !full.all.includes(x));
+            const scripts = full.all[3];
+            let ddlc = !more && scripts.size === ORIGINAL['scripts.rpa'];
+            if (!more && !ddlc) {
+                // Another version of DDLC, or a mod with the same names?
+                const list = (await readRpa(file, scripts)).filter((e) => /(^|\/)options\.rpyc?$/.test(e.path)).map((e) => ({ path: e.path, size: e.size, rpa: scripts, e }));
+                const texts = [];
+                await readAll(file, list, async (f, d) => { texts.push([f.path, await scriptText(d)]); });
+                ddlc = texts.length > 0 && findName(texts, file) === 'Doki Doki Literature Club!';
+            }
+            if (ddlc) { await addDDLC(file, progress, entries); return { ddlc: true }; }
+        }
+
+        return { id: await addMod(file, progress, entries) };
+    }
+
     // Reads files from the ZIP file, each archive only once.
     async function readAll(file, files, found, video) {
         const archives = new Map();
@@ -639,7 +682,7 @@
     }
 
     window.ddlcImport = {
-        base: hasBase, basePack, addDDLC, addMod, mods, change, iconOf, icon, remove, filesOf, savesOf, placeOf, pack, unpackAll,
+        base: hasBase, basePack, add, mods, change, iconOf, icon, remove, filesOf, savesOf, placeOf, pack, unpackAll,
         MODS, PACK, DDLC,
         saveBase: async (files) => put(await caches.open(DDLC), PACK, pack(files)),
         why: (e) => (e instanceof Problem ? e.message : e && e.name === 'QuotaExceededError' ? 'There isn\'t enough free space on this device.' : 'Something went wrong: ' + ((e && e.message) || e)),
