@@ -392,6 +392,18 @@
     // clothes, so a few of these are enough wherever they are.
     const INTIMATE = /\b(?:(?:unbutton|unhook|unclasp|unzip)\w* (?:off )?her|(?:slid|slip|pull|tak|took|remov)\w* (?:off )?(?:her|my) (?:own )?(?:\w+ )?(?:bra|panties|underwear|boxers))\b/gi;
 
+    // Counts screening signals without exposing any matched dialogue.
+    function screeningStats(scripts) {
+        const total = (pattern) => scripts.reduce((n, [, t]) => n + (t.match(pattern) || []).length, 0);
+        return {
+            scripts: scripts.length,
+            act: total(SCENES.act),
+            touch: total(SCENES.touch),
+            undress: total(SCENES.undress),
+            intimate: total(INTIMATE),
+        };
+    }
+
     // Returns why it can't be played, or null.
     function tooSexual(scripts) {
         const count = (words) => scripts.reduce((n, [, t]) => n + (t.match(words) || []).length, 0);
@@ -563,7 +575,9 @@
         const name = findName(texts, file);
         const why = tooSexual(textsToCheck);
         if (why) {
-            throw new Problem('This mod can\'t be played here, because it contains sexual scenes (' + why + '). The characters are high school students, so this player doesn\'t support that. Is this a mistake? Write to @mrsunshine_original on TikTok.');
+            const stats = screeningStats(textsToCheck);
+            const details = 'Screening diagnostics: ' + stats.scripts + ' scripts checked; act=' + stats.act + ', touch=' + stats.touch + ', undress=' + stats.undress + ', intimate=' + stats.intimate + '.';
+            throw new Problem('This mod can\'t be played here, because it contains sexual scenes (' + why + '). The characters are high school students, so this player doesn\'t support that. ' + details + ' Is this a mistake? Write to @mrsunshine_original on TikTok.');
         }
 
         // ---- Then everything else ----
@@ -725,6 +739,6 @@
         MODS, PACK, DDLC,
         saveBase: async (files) => put(await caches.open(DDLC), PACK, pack(files)),
         why: (e) => (e instanceof Problem ? e.message : e && e.name === 'QuotaExceededError' ? 'There isn\'t enough free space on this device.' : 'Something went wrong: ' + ((e && e.message) || e)),
-        _test: { tooSexual, readZip, readRpa, readAll, scriptText, findName, findGame, unpack },
+        _test: { tooSexual, screeningStats, readZip, readRpa, readAll, scriptText, findName, findGame, unpack },
     };
 })();
