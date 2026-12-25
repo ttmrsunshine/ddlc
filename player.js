@@ -13,7 +13,7 @@
 
     // The page, and the files of the engine it belongs to. The same numbers are in
     // service-worker.js and index.html.
-    const VERSION = '34';
+    const VERSION = '35';
     const BUILD = '15';
     const ENGINE = 'renpy-' + BUILD + '.js';
     const GAME_ZIP = 'game-' + BUILD + '.zip';
