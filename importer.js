@@ -422,10 +422,16 @@
 
             const hits = [];
             for (const kind in SCENES) for (const m of t.matchAll(SCENES[kind])) hits.push([m.index, kind, m[0].toLowerCase()]);
-            // Intimate-apparel references are only supporting evidence. They must
-            // occur in the same local passage as other scene signals; repeated
-            // mentions scattered across unrelated scripts are not enough.
-            for (const m of t.matchAll(INTIMATE)) hits.push([m.index, 'touch', m[0].toLowerCase()]);
+            // Intimate-apparel references are supporting evidence, but an
+            // undressing match must not be counted a second time as touching.
+            // Otherwise one phrase can satisfy two independent signal categories.
+            const undressRanges = [...t.matchAll(SCENES.undress)]
+                .map(m => [m.index, m.index + m[0].length]);
+            for (const m of t.matchAll(INTIMATE)) {
+                const end = m.index + m[0].length;
+                const duplicatesUndress = undressRanges.some(([start, stop]) => m.index < stop && end > start);
+                if (!duplicatesUndress) hits.push([m.index, 'touch', m[0].toLowerCase()]);
+            }
             hits.sort((a, b) => a[0] - b[0]);
 
             for (let i = 0; i < hits.length; i++) {
