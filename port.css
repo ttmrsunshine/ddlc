@@ -475,7 +475,8 @@ button.app { font: inherit; }
 [data-importing="1"] .app { opacity: .45; pointer-events: none; }
 
 #importBox { width: min(560px, 100%); margin: 14px auto 0; padding: 12px 18px; border: 3px solid var(--pink); border-radius: 16px; background: #fff5fa; }
-.importText { color: var(--dark); font-weight: bold; }
+.importText { color: var(--dark); font-weight: bold; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; line-height: 1.4; }
+#importBox { max-height: 42vh; overflow-y: auto; overscroll-behavior: contain; }
 #importTrack { height: 10px; margin-top: 8px; border-radius: 99px; background: #ffdbf0; overflow: hidden; }
 #importBar { width: 0; height: 100%; border-radius: 99px; background: var(--deep); transition: width .3s; }
 html:not([data-importing="1"]) #importTrack { display: none; }
