@@ -383,7 +383,7 @@
         touch: /\b(?:between her legs|her (?:bare|naked) (?:breasts?|chest|body)|nipples?|under(?:neath)? (?:her|my) (?:\w+ )?(?:bra|panties|underwear)|(?:in|down)(?:to|side)? (?:her|my) (?:pants|panties|underwear)|underneath (?:her|my) pants)\b/gi,
         undress: /\b(?:unbutton|unhook|unclasp|unzip|slid|slip|pull|tak|took|remov)\w* (?:off )?(?:of )?(?:her|my) (?:own )?(?:\w+ )?(?:bra|panties|underwear|shorts|skirt|shirt|pants|clothes|blouse|boxers)\b/gi,
     };
-    const NEAR = 1200; // Keep evidence within a short, local passage—not a whole script section.
+    const NEAR = 250; // Require signals to occur in the same short passage to reduce unrelated matches.
 
     // Some mods say it themselves.
     const SAYS_SO = /\b(?:contains?|includes?|features?) (?:(?!no\b|not\b|without\b)[\w-]+,? ){0,5}(?:sexual(?:ly explicit)? (?:content|scenes?)|sex scenes?|nsfw (?:content|scenes?))\b/i;
