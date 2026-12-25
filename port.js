@@ -9,7 +9,7 @@
 
     // The page, and the files of the engine it belongs to. The same numbers are in
     // service-worker.js, and the first one is in index.html, too.
-    const VERSION = '25';
+    const VERSION = '26';
     const BUILD = '15';
     const ENGINE = 'renpy-' + BUILD + '.js';
     const GAME_ZIP = 'game-' + BUILD + '.zip';
@@ -488,7 +488,21 @@
 
     function openPanel(id) {
         for (const p of document.querySelectorAll('.panel')) p.hidden = p.id !== id;
+        // While no game is running, the back button closes what's open.
+        if (id && !started && !/^(notice|error)Panel$/.test(id) && history.state !== 'panel') history.pushState('panel', '');
     }
+
+    window.addEventListener('popstate', () => {
+        if (started) return;
+        const open = document.querySelector('.panel:not([hidden])');
+        // Its place in the history stays there when a panel is closed by its button.
+        if (!open || open.id === 'noticePanel') { if (history.state === 'panel') history.back(); return; }
+        if (open.id === 'downloadPanel') ACTIONS.cancelDownload();
+        else if (open.id === 'askPanel') ($('askNo').hidden ? $('askYes') : $('askNo')).click();
+        else if (open.id === 'tutorialPanel' && $('tutorialBack').style.visibility !== 'hidden') ACTIONS.tutorialBack();
+        else closePanels();
+    });
+    document.addEventListener('DOMContentLoaded', () => { if (history.state === 'panel') history.back(); });
     function closePanels() { openPanel(''); }
     const panelOpen = () => !!document.querySelector('.panel:not([hidden])');
 
@@ -496,12 +510,13 @@
 
     // Asks inside the page: a browser dialog would stop the music and end
     // fullscreen mode.
-    function ask(title, text, button) {
+    function ask(title, text, button, no) {
         return new Promise((resolve) => {
             $('askTitle').textContent = title;
             $('askText').textContent = text;
             $('askYes').textContent = button || 'OK';
             $('askNo').hidden = button === undefined;
+            $('askNo').textContent = no || 'Cancel';
             openPanel('askPanel');
             const done = (v) => () => { closePanels(); resolve(v); };
             $('askYes').onclick = done(true);
@@ -727,7 +742,7 @@
         // The back button of Android opens the menu, and doesn't end the game.
         // (Pressed twice, it does.)
         if (/Android/.test(navigator.userAgent)) {
-            history.pushState('game', '');
+            if (history.state !== 'game') history.pushState('game', '');
             window.addEventListener('popstate', () => {
                 if (leaving) return;
                 history.pushState('game', '');
@@ -804,6 +819,10 @@
 
     let leaving = false;
 
+    // The browser can bring a page back exactly as it was when it was left, also in
+    // the middle of leaving. Then nothing would work any more, so start afresh.
+    window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+
     // The page has two views: Home with all games, and (with #ddlc) the start
     // page of DDLC. Restarting the game keeps the address, so it stays there.
     const showView = () => { document.documentElement.dataset.view = location.hash === '#ddlc' ? 'ddlc' : 'home'; };
@@ -811,18 +830,29 @@
 
     const homeAddress = () => location.pathname + location.search;
 
-    window.addEventListener('hashchange', () => {
+    window.addEventListener('hashchange', (e) => {
+        if (location.hash === '#ddlc' && !e.oldURL.includes('#ddlc')) sessionStorage.setItem('ddlc_via_home', '1');
         if (!started) showView();
         else if (!leaving && location.hash !== '#ddlc') leaveGame(); // The back button.
     });
 
+    const viaHome = () => { try { return sessionStorage.getItem('ddlc_via_home') === '1'; } catch (e) { return false; } };
+
     function leaveGame() {
         leaving = true;
-        sync(() => location.replace(homeAddress()));
+        sync(() => {
+            const go = () => location.replace(homeAddress());
+            if (location.hash !== '#ddlc' || !viaHome()) return go();
+            // Really back to Home, so that the back button doesn't lead to the game again.
+            window.addEventListener('popstate', () => location.reload(), { once: true });
+            history.go(history.state === 'game' ? -2 : -1);
+            setTimeout(go, 1500);
+        });
     }
 
     async function goHome() {
-        if (!started) {
+        if (!started && viaHome() && location.hash === '#ddlc') history.back();
+        else if (!started) {
             history.replaceState(null, '', homeAddress());
             showView();
         } else if (await ask('Back to all games?', 'Anything you haven\'t saved in the game is lost.', 'Leave the game')) leaveGame();
@@ -1387,7 +1417,8 @@
         toHomeScreen: () => home.tutorial('screen'),
         removeGames: () => home.removeGames(),
         rules: () => openPanel('rulesPanel'),
-        noticed: () => { settings.set('ddlc_notice', '1'); closePanels(); },
+        cancelDownload: () => home.cancelDownload(),
+        noticed: () => { settings.set('ddlc_notice', '1'); closePanels(); home.resume(); },
         reload: () => { leaving = true; location.reload(); },
     };
 
@@ -1452,13 +1483,14 @@
 
         // Two mods are open source, and downloaded from their makers. They're only
         // there if somebody has added them.
-        const FREE = { afterstory: ['Monika After Story', /^(mas-app-|after-story-files$)/], encore: ['Doki Doki Encore!', /^encore-/] };
-        const added = (n) => settings.get('ddlc_added_' + n, '') === '1';
+        const FREE = { afterstory: ['Monika After Story', /^(mas-app-|after-story-files$)/] };
+        // 'loading' until all of its files are here, then '2'.
+        const added = (n) => settings.get('ddlc_added_' + n, '') === '2';
         const showFree = () => {
             for (const n in FREE) {
                 document.querySelector('.app[data-app="' + n + '"]').hidden = !added(n);
                 const b = document.querySelector('[data-free="' + n + '"]');
-                b.textContent = added(n) ? 'Added' : 'Add';
+                b.textContent = added(n) ? 'Added' : 'Download';
                 b.disabled = added(n);
             }
             showRemove();
@@ -1490,7 +1522,7 @@
                 settings.remove('ddlc_added_' + n);
                 for (const c of await caches.keys()) if (FREE[n][1].test(c)) await caches.delete(c);
                 try { for (const r of await navigator.serviceWorker.getRegistrations()) if (r.scope.endsWith('/' + n + '/')) await r.unregister(); } catch (e) { /* ignore */ }
-                await eraseSaves('/home/web_user/' + { afterstory: 'after-story', encore: 'encore' }[n]);
+                await eraseSaves('/home/web_user/after-story');
             } else {
                 await ddlcImport.removeBase();
                 await eraseSaves(SAVES);
@@ -1526,12 +1558,160 @@
             next() { if (step === steps.length - 1) closePanels(); else showStep(step + 1); },
             back() { showStep(step - 1); },
             removeGames() { removing(document.documentElement.dataset.removing !== '1'); },
-            addFree(n) {
-                settings.set('ddlc_added_' + n, '1');
+            addFree() { downloadAfterStory(); },
+            async cancelDownload() {
+                if (await ask('Cancel the download?', 'What has been downloaded so far is deleted.', 'Yes, cancel', 'No, go on')) stopDownload();
+                else if (download) openPanel('downloadPanel');
+            },
+            // What was interrupted goes on. ('1' is from an older version.)
+            async resume() { if (/^(1|loading)$/.test(settings.get('ddlc_added_afterstory', ''))) downloadAfterStory(); },
+        });
+
+        // ---- Monika After Story: all of it, before it can be opened ----
+
+        let download = null;
+
+        async function stopDownload() {
+            if (!download) return;
+            const d = download;
+            settings.remove('ddlc_added_afterstory');
+            d.abort();
+            await d.done;
+            for (const c of await caches.keys()) if (FREE.afterstory[1].test(c)) await caches.delete(c);
+            showFree();
+        }
+
+        async function downloadAfterStory() {
+            if (download || importing || added('afterstory')) return;
+            if (!('caches' in window)) { ask('Not possible here', 'This browser can\'t store files. (Private windows can\'t, either.)'); return; }
+            if (!await ddlcImport.base()) {
+                settings.remove('ddlc_added_afterstory');
+                if (await ask('DDLC is missing', 'Monika After Story needs the pictures and the music of DDLC. Please add DDLC first.', 'Show me how')) home.tutorial('ddlc');
+                return;
+            }
+
+            const control = new AbortController(), signal = control.signal;
+            let finished;
+            download = { abort: () => control.abort(), done: new Promise((resolve) => { finished = resolve; }) };
+            settings.set('ddlc_added_afterstory', 'loading');
+            openPanel('downloadPanel');
+
+            let done = 0, total = 0, breakUntil = 0, waiting = '';
+            const show = () => {
+                const mb = (n) => Math.round(n / 1e6);
+                $('downloadText').textContent = navigator.onLine === false ? 'No internet. It goes on by itself\u2026'
+                    : Date.now() < breakUntil ? 'GitHub needs a short break. It goes on by itself\u2026'
+                        : waiting || (total ? Math.floor(100 * done / total) + '% \u2013 ' + mb(done) + ' of ' + mb(total) + ' MB' : 'Getting ready\u2026');
+                $('downloadBar').style.width = (total ? 100 * done / total : 0) + '%';
+            };
+            show();
+            const timer = setInterval(show, 500);
+            let awake = null;
+            try { awake = await navigator.wakeLock.request('screen'); } catch (e) { /* Not important. */ }
+            try { await navigator.storage.persist(); } catch (e) { /* ignore */ }
+
+            const dir = new URL('afterstory/', location.href).href;
+            const get = async (address, part) => {
+                for (let n = 0; ; n++) {
+                    while (Date.now() < breakUntil) { await pause(300); signal.throwIfAborted(); }
+                    let got = 0;
+                    try {
+                        const quiet = new AbortController();
+                        const stop = () => quiet.abort();
+                        signal.addEventListener('abort', stop);
+                        let alarm = setTimeout(stop, 30000);
+                        try {
+                            const r = await fetch(address, { signal: quiet.signal, credentials: 'omit', cache: address.startsWith(dir) ? 'no-cache' : 'default' });
+                            if (r.status === 429) breakUntil = Date.now() + Math.min(60000, 4000 * 2 ** Math.min(n, 4));
+                            if (!r.ok) throw Object.assign(new Error('Status ' + r.status), { gone: r.status === 404 });
+                            const pieces = [], reader = r.body.getReader();
+                            for (let x; !(x = await reader.read()).done;) {
+                                clearTimeout(alarm);
+                                alarm = setTimeout(stop, 30000); // Nothing has come for that long.
+                                pieces.push(x.value);
+                                got += x.value.length;
+                                part(x.value.length);
+                            }
+                            return new Blob(pieces);
+                        } finally {
+                            clearTimeout(alarm);
+                            signal.removeEventListener('abort', stop);
+                        }
+                    } catch (e) {
+                        part(-got);
+                        signal.throwIfAborted();
+                        if (e.gone && n >= 3) throw e;
+                        await Promise.race([pause(Math.min(15000, 800 * 2 ** n)), new Promise((resolve) => window.addEventListener('online', resolve, { once: true }))]);
+                        signal.throwIfAborted();
+                    }
+                }
+            };
+
+            try {
+                const list = JSON.parse(await (await get(dir + 'files.json', () => { })).text());
+                const enc = (f) => f.split('/').map(encodeURIComponent).join('/');
+
+                // Its own pages and its engine, where its service worker looks for them.
+                // It only fetches them when it's new here.
+                const shellThere = async () => {
+                    for (const k of await caches.keys()) if (k.startsWith('mas-app-shell-') && await (await caches.open(k)).match(dir + 'complete')) return true;
+                    return false;
+                };
+                if (!await shellThere()) {
+                    for (const r of await navigator.serviceWorker.getRegistrations()) if (r.scope === dir) await r.unregister();
+                    navigator.serviceWorker.register('afterstory/service-worker.js', { updateViaCache: 'none' }).catch((e) => console.warn(e));
+                }
+                const files = [];
+                for (const f in list.site) if (!/\.(html|css)$|^(player|engine-pre|importer)\.js$/.test(f)) files.push({ cache: 'mas-app-engine', address: dir + enc(f), size: list.site[f] });
+                const have = new Set();
+                for (const c of ['mas-app-engine', 'after-story-files']) for (const r of await (await caches.open(c)).keys()) have.add(r.url);
+                if (!have.has(dir + 'bundle-' + list.id)) for (const f in list.core) files.push({ cache: 'after-story-files', address: list.source + enc(f), size: list.core[f] });
+                for (const f in list.remote) if (!list.remote[f][1]) files.push({ cache: 'after-story-files', address: list.source + enc(f), size: list.remote[f][0] });
+
+                total = files.reduce((a, x) => a + x.size, 0);
+                const queue = files.filter((x) => { const there = have.has(new URL(x.address).href); if (there) done += x.size; return !there; });
+                try {
+                    const { quota, usage } = await navigator.storage.estimate();
+                    if (quota && quota - usage < (total - done) * 1.05) throw Object.assign(new Error('There isn\'t enough free space on this device. This needs about ' + Math.ceil((total - done) / 1e6) + ' MB.'), { tell: true });
+                } catch (e) { if (e.tell) throw e; }
+
+                await Promise.all(Array.from({ length: 8 }, async () => {
+                    while (queue.length) {
+                        signal.throwIfAborted();
+                        const x = queue.shift();
+                        const data = await get(x.address, (n) => { done += n; });
+                        try { await (await caches.open(x.cache)).put(x.address, new Response(data)); } catch (e) {
+                            throw Object.assign(new Error('The files couldn\'t be stored. Please free some space on this device and try again.'), { tell: true });
+                        }
+                    }
+                }).map((p) => p.catch((e) => { control.abort(e); throw e; })));
+
+                waiting = 'Almost done\u2026';
+                for (let n = 0; !await shellThere(); n++) {
+                    if (n > 80) throw new Error('its page is missing');
+                    signal.throwIfAborted();
+                    await pause(500);
+                }
+
+                settings.set('ddlc_added_afterstory', '2');
                 closePanels();
                 showFree();
-            },
-        });
+                download = null;
+                ask('Monika After Story is ready', 'It\'s on this device now and also works without internet. The very first start takes a minute longer.', 'Play', 'Later').then((yes) => { if (yes) location.href = 'afterstory/index.html'; });
+            } catch (e) {
+                const why = signal.aborted && signal.reason && signal.reason.name !== 'AbortError' ? signal.reason : e;
+                if (why.name !== 'AbortError') {
+                    console.warn('after story', why);
+                    settings.remove('ddlc_added_afterstory');
+                    ask('The download didn\'t work', (why.tell ? why.message : 'Please try again later. (' + why.message + ')') + '\nWhat has been downloaded is kept, so it goes on from there.');
+                }
+            } finally {
+                clearInterval(timer);
+                if (awake) awake.release().catch(() => { });
+                download = null;
+                finished();
+            }
+        }
 
         // ---- Adding games: any number of ZIP files ----
 
@@ -1587,11 +1767,21 @@
             }
         });
 
-        window.addEventListener('beforeunload', (e) => { if (importing) { e.preventDefault(); e.returnValue = ''; } });
+        window.addEventListener('beforeunload', (e) => { if (importing || download) { e.preventDefault(); e.returnValue = ''; } });
 
         for (const el of document.querySelectorAll('.iosHint')) el.hidden = !isIOS || isStandalone();
         epochReady.then(async () => { showFree(); await showBase(); await showMods(); });
-        epochReady.then(() => { if (settings.get('ddlc_notice', '') !== '1') openPanel('noticePanel'); });
+        epochReady.then(async () => {
+            // There was another mod here once. (Its ZIP file still works.)
+            try {
+                for (const c of await caches.keys()) if (/^encore-/.test(c)) await caches.delete(c);
+                for (const r of await navigator.serviceWorker.getRegistrations()) if (r.scope.endsWith('/ddlc/encore/')) await r.unregister();
+            } catch (e) { /* ignore */ }
+            settings.remove('ddlc_added_encore');
+
+            if (settings.get('ddlc_notice', '') !== '1') openPanel('noticePanel');
+            else home.resume();
+        });
 
         // What's left of the page that the first mod had.
         if ('caches' in window && 'serviceWorker' in navigator) {

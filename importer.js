@@ -375,20 +375,44 @@
      * students at a high school.
      ***************************************************************************/
 
+    // How sexual scenes are recognised. No single word is enough, wherever it is:
+    // changing clothes, a joke, or a talk about a serious topic is fine. It has to
+    // come together in one place: the act itself, and undressing or touching.
+    const SCENES = {
+        act: /\b(?:orgasm\w*|ma(?:ke|king|de) love|had sex|having sex|have sex with|(?:lost|lose|take) (?:my|our|her) virginity|condoms?|blow ?jobs?|(?:both|completely|fully) naked|naked bod(?:y|ies))\b/gi,
+        touch: /\b(?:between her legs|her (?:bare|naked) (?:breasts?|chest|body)|nipples?|under(?:neath)? (?:her|my) (?:\w+ )?(?:bra|panties|underwear)|(?:in|down)(?:to|side)? (?:her|my) (?:pants|panties|underwear)|underneath (?:her|my) pants)\b/gi,
+        undress: /\b(?:unbutton|unhook|unclasp|unzip|slid|slip|pull|tak|took|remov)\w* (?:off )?(?:of )?(?:her|my) (?:own )?(?:\w+ )?(?:bra|panties|underwear|shorts|skirt|shirt|pants|clothes|blouse|boxers)\b/gi,
+    };
+    const NEAR = 8000; // Letters. That's about one scene.
 
-    // Words that belong to such scenes. A single one says nothing: DDLC and many mods
-    // talk about difficult things.
-    const SCENES = [
-        [2, /\b(orgasm|ma(?:ke|king|de) love|had sex|having sex|(?:lost|lose|take) (?:my|our|her) virginity|condoms?|blow ?jobs?|half[- ]naked|(?:both|completely|fully) naked|naked bod(?:y|ies)|between her legs|her (?:bare|naked) (?:breasts?|chest|body)|nipples?)\b/gi],
-        [2, /\bunder(?:neath)? (?:her|my) (?:\w+ )?(?:shirt|skirt|pants|bra|panties|underwear|clothes)\b|\b(?:in|down)(?:to|side)? (?:her|my) (?:pants|panties|underwear)\b/gi],
-        [1, /\b(?:unbutton|unhook|unclasp|unzip|slid|slip|pull|tak|took|remov)\w* (?:off )?(?:of )?(?:her|my) (?:own )?(?:\w+ )?(?:bra|panties|underwear|shorts|skirt|shirt|pants|clothes|blouse|boxers)\b/gi],
-        [3, /\b(?:underneath my pants|unbutton\w* her shorts|sexually explicit|\bnsfw (?:scene|content|mode|toggle)|18\+ (?:scene|content))\b/gi],
-    ];
+    // Some mods say it themselves.
+    const SAYS_SO = /\b(?:contains?|includes?|features?) (?:(?!no\b|not\b|without\b)[\w-]+,? ){0,5}(?:sexual(?:ly explicit)? (?:content|scenes?)|sex scenes?|nsfw (?:content|scenes?))\b/i;
 
-    function tooSexual(texts) {
-        let points = 0;
-        for (const t of texts) for (const [n, words] of SCENES) points += n * (t.match(words) || []).length;
-        return points >= 4;
+    // Undressing somebody else, or down to the underwear. This isn't changing
+    // clothes, so a few of these are enough wherever they are.
+    const INTIMATE = /\b(?:(?:unbutton|unhook|unclasp|unzip)\w* (?:off )?her|(?:slid|slip|pull|tak|took|remov)\w* (?:off )?(?:her|my) (?:own )?(?:\w+ )?(?:bra|panties|underwear|boxers))\b/gi;
+
+    // Returns why it can't be played, or null.
+    function tooSexual(scripts) {
+        const count = (words) => scripts.reduce((n, [, t]) => n + (t.match(words) || []).length, 0);
+        const intimate = count(INTIMATE);
+        if (intimate >= 3 || (intimate && count(SCENES.touch))) return 'several places in its scripts';
+
+        for (const [path, t] of scripts) {
+            if (/(^|\/)(options|splash|screens|script)\.rpyc?$/.test(path) && SAYS_SO.test(t)) return 'the mod says so itself, in ' + base(path);
+
+            const hits = [];
+            for (const kind in SCENES) for (const m of t.matchAll(SCENES[kind])) hits.push([m.index, kind, m[0].toLowerCase()]);
+            hits.sort((a, b) => a[0] - b[0]);
+
+            for (let i = 0; i < hits.length; i++) {
+                const words = { act: new Set(), touch: new Set(), undress: new Set() };
+                for (let k = i; k < hits.length && hits[k][0] - hits[i][0] < NEAR; k++) words[hits[k][1]].add(hits[k][2]);
+                const act = words.act.size, touch = words.touch.size, undress = words.undress.size;
+                if ((act + touch >= 1 && undress + touch >= 1 && act * 2 + touch * 2 + undress >= 4) || act >= 3) return 'there is a scene in ' + base(path);
+            }
+        }
+        return null;
     }
 
     // The text in a script. Those that have been translated by Ren'Py are packed.
@@ -530,18 +554,16 @@
             // A bundled mod can include untouched DDLC scripts. Compare actual file
             // contents with the installed game, rather than relying on archive sizes.
             const original = await baseCache.match(GAME + encode(p));
-            let unchanged = false;
-            if (original) {
-                const bytes = new Uint8Array(await original.arrayBuffer());
-                unchanged = bytes.length === d.length && bytes.every((value, i) => value === d[i]);
-            }
-            if (!unchanged) textsToCheck.push(script);
+            const bytes = original ? new Uint8Array(await original.arrayBuffer()) : pack0.get(p);
+            const unchanged = !!bytes && bytes.length === d.length && bytes.every((value, i) => value === d[i]);
+            if (!unchanged) textsToCheck.push([p, script]);
         }
         if (!texts.length) throw new Problem('There are no scripts in this ZIP file. Please choose the ZIP file of a DDLC mod for PC.');
 
         const name = findName(texts, file);
-        if (tooSexual(textsToCheck)) {
-            throw new Problem('This mod can\'t be played here, because it contains sexual scenes. The characters are high school students, so this player doesn\'t support that.');
+        const why = tooSexual(textsToCheck);
+        if (why) {
+            throw new Problem('This mod can\'t be played here, because it contains sexual scenes (' + why + '). The characters are high school students, so this player doesn\'t support that. Is this a mistake? Write to @mrsunshine_original on TikTok.');
         }
 
         // ---- Then everything else ----

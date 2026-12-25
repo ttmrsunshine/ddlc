@@ -27,11 +27,10 @@
    takes the name and the logo from them. A ZIP file inside a ZIP file and an Android version (`.apk`) work, too.
 4. Tap the game and choose **Mobile** or **PC**.
 
-*Monika After Story* by the [Monika After Story team](https://www.monikaafterstory.com) and *Doki Doki Encore* by
-jkroth1987 and the Encore team are open source. The browser downloads them from the repositories of their makers
-([Monika After Story](https://github.com/Monika-After-Story/MonikaModDev),
-[Encore](https://github.com/jkroth1987/DDEncore)), so they don't need a ZIP file: tap
-**+** and then *Add*. They need DDLC, too.
+*Monika After Story* by the [Monika After Story team](https://www.monikaafterstory.com) is open source, so it doesn't need
+a ZIP file: tap **+** and then *Download*. The browser gets all of it (about 140 MB) from the
+[repository of its makers](https://github.com/Monika-After-Story/MonikaModDev), and it's on Home when that's finished. It
+needs DDLC, too.
 
 The **Tutorial** on Home shows this step by step, and **Remove a game** deletes a game with its save files.
 
@@ -51,7 +50,9 @@ Most mods were made with Ren'Py 6 and Python 2 for computers. The player adapts 
 * If a mod makes a mistake while it runs, it goes on where that's possible instead of stopping
 * It loads pictures and music only when they're needed
 
-Not every mod works. **Mods with sexual scenes are refused:** the characters are high school students.
+Not every mod works. **Mods with sexual scenes are refused:** the characters are high school students. The player looks for
+places in the scripts where such things come together (see `tooSexual()` in `importer.js`). Single words, changing clothes
+or serious topics are fine.
 
 | | |
 | --- | --- |
@@ -73,7 +74,7 @@ Not every mod works. **Mods with sexual scenes are refused:** the characters are
 | `importer.js` | reads the ZIP files and Ren'Py's archives, and keeps what's inside in the browser |
 | `renpy-pre.js`, `engine-pre.js`, `renpy-15.js`, `renpy.wasm`, `renpy.data` | the Ren'Py engine for the web |
 | `game-15.zip` | the Python part of the engine, and what the player adds to the games |
-| `afterstory/`, `encore/` | the players for *Monika After Story* and *Doki Doki Encore* |
+| `afterstory/` | the player for *Monika After Story* |
 | `service-worker.js`, `pwa_catalog.json` | playing without internet |
 | `src/` | the source of what was changed in the engine, and `build.py`, which puts it into the archive |
 

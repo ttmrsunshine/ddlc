@@ -8,7 +8,7 @@
  * under the same name, so they are only downloaded once.
  */
 
-const VERSION = '25';
+const VERSION = '26';
 const BUILD = '15'; // The number in the names of the engine and its archive.
 
 const SHELL = 'ddlc-shell-' + VERSION;
@@ -32,7 +32,7 @@ const ROOT = new URL('./', self.location.href).pathname;
 // This is in a shell when all of its files are there.
 const COMPLETE = ROOT + 'complete';
 
-const HOME_ICONS = ['afterstory/icons/icon-192.png', 'encore/icons/icon-192.png'];
+const HOME_ICONS = ['afterstory/icons/icon-192.png'];
 
 /** The path of a file inside the site, or null if it's something else. */
 function local(url) {

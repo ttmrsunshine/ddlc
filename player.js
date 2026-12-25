@@ -13,7 +13,7 @@
 
     // The page, and the files of the engine it belongs to. The same numbers are in
     // service-worker.js and index.html.
-    const VERSION = '24';
+    const VERSION = '26';
     const BUILD = '15';
     const ENGINE = 'renpy-' + BUILD + '.js';
     const GAME_ZIP = 'game-' + BUILD + '.zip';
@@ -682,7 +682,7 @@
         // The back button of Android opens the menu, and doesn't end the game.
         // (Pressed twice, it does.)
         if (/Android/.test(navigator.userAgent)) {
-            history.pushState('game', '');
+            if (history.state !== 'game') history.pushState('game', '');
             window.addEventListener('popstate', () => {
                 if (leaving) return;
                 history.pushState('game', '');
@@ -734,11 +734,26 @@
         setTimeout(go, 4000);
     }
 
+    // The browser can bring a page back exactly as it was when it was left, also in
+    // the middle of leaving. Then nothing would work any more, so start afresh.
+    window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+
     let leaving = false;
 
     // Back to all games.
     async function goHome() {
-        const go = () => location.replace('index.html');
+        const go = () => {
+            // Really back, so that the back button of Home doesn't lead here again.
+            let from = '';
+            try { from = new URL(document.referrer); } catch (e) { /* It was opened directly. */ }
+            const target = new URL('index.html', location.href);
+            const n = history.state === 'game' ? 2 : 1;
+            if (from && from.origin === target.origin && from.pathname.replace(/index\.html$/, '') === target.pathname.replace(/index\.html$/, '') && history.length > n) {
+                const timer = setTimeout(() => location.replace(target), 1500);
+                window.addEventListener('pagehide', () => clearTimeout(timer));
+                history.go(-n);
+            } else location.replace(target);
+        };
         if (leaving) return;
         if (started && running()) {
             if (!await ask('Back to all games?', 'Anything you haven\'t saved in the game is lost.', 'Leave the game')) return;

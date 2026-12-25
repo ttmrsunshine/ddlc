@@ -529,3 +529,7 @@ html:not([data-importing="1"]) #importTrack { display: none; }
 @media (max-width: 420px) { .panel .choices { grid-template-columns: 1fr; } }
 #tutorialPanel #homeHint { margin: 0; padding: 0; background: none; font-size: inherit; }
 .panel .choices + h3 { margin-top: 16px; }
+
+#downloadText { color: var(--dark); font-weight: bold; font-variant-numeric: tabular-nums; }
+#downloadTrack { height: 16px; margin-top: 12px; border-radius: 99px; background: #ffdbf0; overflow: hidden; }
+#downloadBar { width: 0; height: 100%; border-radius: 99px; background: var(--deep); transition: width .3s; }
