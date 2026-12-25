@@ -677,7 +677,14 @@
         for (const f of ['_mod.json', '_icon.png']) await cache.delete(MODS + id + '/' + f);
     }
 
+    async function removeBase() {
+        const cache = await caches.open(DDLC);
+        for (const r of await cache.keys()) if (r.url.startsWith(GAME) || r.url.endsWith('/game-12.zip')) await cache.delete(r);
+        knownBase = false;
+    }
+
     window.ddlcImport = {
+        removeBase,
         base: hasBase, basePack, add, mods, change, iconOf, icon, remove, filesOf, savesOf, placeOf, pack, unpackAll,
         MODS, PACK, DDLC,
         saveBase: async (files) => put(await caches.open(DDLC), PACK, pack(files)),

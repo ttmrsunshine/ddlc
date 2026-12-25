@@ -13,7 +13,7 @@
 
     // The page, and the files of the engine it belongs to. The same numbers are in
     // service-worker.js and index.html.
-    const VERSION = '22';
+    const VERSION = '23';
     const BUILD = '15';
     const ENGINE = 'renpy-' + BUILD + '.js';
     const GAME_ZIP = 'game-' + BUILD + '.zip';
@@ -792,28 +792,20 @@
     // The files of the game, its pictures, and its music.
     const FILES = ddlcImport.filesOf(ID);
 
-    // Changing this erases the save files of all games once on every device. The
-    // games themselves stay. The four pages of this site share it.
-    const RESET = '2026-12-25';
+    // Changing this erases everything once on every device: the games, their save
+    // files and the settings. Home does it, the other pages go there first.
+    const RESET = '2026-12-25-all';
 
     const resetReady = (async () => {
-        if (settings.get('ddlc_reset', '') === RESET) return;
-        // A browser that can't remember this would erase them every time.
-        settings.set('ddlc_reset', 'started');
-        if (settings.get('ddlc_reset', '') !== 'started') return;
+        // A browser that can't remember this would do it every time.
+        try {
+            if (localStorage.getItem('ddlc_reset') === RESET) return;
+            localStorage.setItem('ddlc_reset', 'started');
+            if (localStorage.getItem('ddlc_reset') !== 'started') return;
+        } catch (e) { return; }
 
-        const names = new Set(['.renpy', 'after-story', 'encore', 'fallenangel'].map((n) => '/home/web_user/' + n));
-        try { for (const d of await indexedDB.databases()) if (d.name.startsWith('/home/web_user/')) names.add(d.name); } catch (e) { /* Not in all browsers. */ }
-        try { for (const n of await caches.keys()) { const m = /^mod-(.+)-files$/.exec(n); if (m) names.add('/home/web_user/mod-' + m[1]); } } catch (e) { /* ignore */ }
-
-        await Promise.all([...names].map((n) => new Promise((resolve) => {
-            try {
-                const r = indexedDB.deleteDatabase(n);
-                r.onsuccess = r.onerror = r.onblocked = () => resolve();
-            } catch (e) { resolve(); }
-        })));
-        for (const k of ['ddlc_chr', 'ddlc_files']) settings.remove(k);
-        settings.set('ddlc_reset', RESET);
+        location.replace('index.html');
+        await new Promise(() => { }); // This page doesn't go on.
     })().catch((e) => console.error(e));
 
     function wipe() {
@@ -1451,7 +1443,7 @@
     }
 
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-        Promise.resolve().then(() => navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' })).then((r) => {
+        resetReady.then(() => navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' })).then((r) => {
             const watch = (w) => { if (w) w.addEventListener('statechange', () => { if (w.state === 'installed') changeToNewest(); }); };
             watch(r.installing);
             r.addEventListener('updatefound', () => watch(r.installing));

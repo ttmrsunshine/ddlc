@@ -9,7 +9,7 @@
 
     // The page, and the files of the engine it belongs to. The same numbers are in
     // service-worker.js, and the first one is in index.html, too.
-    const VERSION = '22';
+    const VERSION = '23';
     const BUILD = '15';
     const ENGINE = 'renpy-' + BUILD + '.js';
     const GAME_ZIP = 'game-' + BUILD + '.zip';
@@ -882,19 +882,24 @@
         return Promise.all(jobs);
     }
 
-    // Changing this erases the save files of all games once on every device. The
-    // games themselves stay. The four pages of this site share it.
-    const RESET = '2026-12-25';
+    // Changing this erases everything once on every device: the games, their save
+    // files and the settings. Home does it, the other pages go there first.
+    const RESET = '2026-12-25-all';
 
     const resetReady = (async () => {
-        if (settings.get('ddlc_reset', '') === RESET) return;
-        // A browser that can't remember this would erase them every time.
-        settings.set('ddlc_reset', 'started');
-        if (settings.get('ddlc_reset', '') !== 'started') return;
+        // A browser that can't remember this would do it every time.
+        try {
+            if (localStorage.getItem('ddlc_reset') === RESET) return;
+            localStorage.setItem('ddlc_reset', 'started');
+            if (localStorage.getItem('ddlc_reset') !== 'started') return;
+        } catch (e) { return; }
 
+        // Other projects are at the same address, so only what belongs to this site.
         const names = new Set(['.renpy', 'after-story', 'encore', 'fallenangel'].map((n) => '/home/web_user/' + n));
-        try { for (const d of await indexedDB.databases()) if (d.name.startsWith('/home/web_user/')) names.add(d.name); } catch (e) { /* Not in all browsers. */ }
-        try { for (const n of await caches.keys()) { const m = /^mod-(.+)-files$/.exec(n); if (m) names.add('/home/web_user/mod-' + m[1]); } } catch (e) { /* ignore */ }
+        const ours = /^(ddlc-web-|mod-(.+)-files$|mod-list$|fallenangel-|mas-app-|after-story-files$|encore-)/;
+        const stores = 'caches' in window ? (await caches.keys()).filter((n) => ours.test(n)) : [];
+        for (const n of stores) { const m = /^mod-(.+)-files$/.exec(n); if (m) names.add('/home/web_user/mod-' + m[1]); }
+        try { for (const d of await indexedDB.databases()) if (/^\/home\/web_user\/mod-[^/]+$/.test(d.name)) names.add(d.name); } catch (e) { /* Not in all browsers. */ }
 
         await Promise.all([...names].map((n) => new Promise((resolve) => {
             try {
@@ -902,8 +907,18 @@
                 r.onsuccess = r.onerror = r.onblocked = () => resolve();
             } catch (e) { resolve(); }
         })));
-        for (const k of ['ddlc_chr', 'ddlc_files']) settings.remove(k);
-        settings.set('ddlc_reset', RESET);
+        await Promise.all(stores.map((n) => caches.delete(n)));
+        try {
+            for (const r of await navigator.serviceWorker.getRegistrations()) {
+                if (['afterstory/', 'encore/', 'fallenangel/'].some((d) => r.scope === new URL(d, location.href).href)) await r.unregister();
+            }
+        } catch (e) { /* ignore */ }
+
+        for (const k of Object.keys(localStorage)) {
+            if (/^ddlc_/.test(k) || /^(mod|mas|encore|fallenangel)_(device|preset|awake)$/.test(k)) localStorage.removeItem(k);
+        }
+        localStorage.setItem('ddlc_epoch', EPOCH);
+        localStorage.setItem('ddlc_reset', RESET);
     })().catch((e) => console.error(e));
 
     const epochReady = resetReady.then(() => (settings.get('ddlc_epoch', '') === EPOCH ? null
@@ -1301,6 +1316,7 @@
         $('homeHintIOS').hidden = !isIOS;
         $('homeHintOther').hidden = isIOS || !!installPrompt;
         $('installButton').hidden = !installPrompt;
+        $('installLink').hidden = el.hidden;
     }
 
     /***************************************************************************
@@ -1362,13 +1378,20 @@
         log: () => { if (needGame()) window.FSDownload('/log.txt', 'text/plain'); },
         erase: eraseEverything,
         home: goHome,
-        add: () => $('gameFile').click(),
-        addFree: (b) => toggleFree(b.dataset.free),
+        add: () => openPanel('addPanel'),
+        pick: () => { closePanels(); $('gameFile').click(); },
+        addFree: (b) => home.addFree(b.dataset.free),
+        tutorial: () => home.tutorial(),
+        tutorialNext: () => home.next(),
+        tutorialBack: () => home.back(),
+        toHomeScreen: () => home.tutorial('screen'),
+        removeGames: () => home.removeGames(),
+        rules: () => openPanel('rulesPanel'),
         noticed: () => { settings.set('ddlc_notice', '1'); closePanels(); },
         reload: () => { leaving = true; location.reload(); },
     };
 
-    let toggleFree = null;
+    const home = {}; // What the buttons of Home do.
 
     document.addEventListener('DOMContentLoaded', () => {
         layout();
@@ -1387,14 +1410,22 @@
 
         // ---- The games on this device ----
 
-        const showEmpty = () => { $('ddlcState').textContent = $('ddlcState').className ? '\u2713' : '1'; };
+        // Without a game, there's nothing to remove.
+        const showRemove = () => {
+            const any = !!document.querySelector('.apps a.app:not([hidden])');
+            $('removeButton').hidden = !any;
+            if (!any) removing(false);
+        };
+        const removing = (on) => {
+            document.documentElement.dataset.removing = on ? '1' : '0';
+            $('removeButton').textContent = on ? 'Done' : 'Remove a game';
+        };
 
         const showBase = async () => {
             const there = await ddlcImport.base();
             document.documentElement.dataset.ddlc = there ? '1' : '0';
             $('ddlcTile').hidden = !there;
-            $('ddlcState').className = there ? 'done' : '';
-            showEmpty();
+            showRemove();
             if (there) saveEverything();
             return there;
         };
@@ -1416,6 +1447,7 @@
             }
             for (const el of document.querySelectorAll('.app.mod')) el.remove();
             $('addTile').before(...tiles);
+            showRemove();
         };
 
         // Two mods are open source, and downloaded from their makers. They're only
@@ -1425,20 +1457,80 @@
         const showFree = () => {
             for (const n in FREE) {
                 document.querySelector('.app[data-app="' + n + '"]').hidden = !added(n);
-                document.querySelector('[data-free="' + n + '"]').textContent = added(n) ? 'Remove' : 'Add';
+                const b = document.querySelector('[data-free="' + n + '"]');
+                b.textContent = added(n) ? 'Added' : 'Add';
+                b.disabled = added(n);
             }
+            showRemove();
         };
-        toggleFree = async (n) => {
-            if (added(n)) {
-                if (!await ask('Remove ' + FREE[n][0] + '?', 'Its files are deleted from this device. Your save files are kept.', 'Remove')) return;
+        const eraseSaves = (name) => new Promise((resolve) => {
+            try {
+                const r = indexedDB.deleteDatabase(name);
+                r.onsuccess = r.onerror = r.onblocked = () => resolve();
+            } catch (e) { resolve(); }
+        });
+
+        // In the capture phase: a tap on a game would open it otherwise.
+        $('home').addEventListener('click', async (e) => {
+            const app = e.target.closest('a.app');
+            if (!app || document.documentElement.dataset.removing !== '1') return;
+            e.preventDefault();
+            e.stopPropagation();
+
+            const n = app.dataset.app;
+            const name = app.querySelector('b').textContent.replace(/\s+/g, ' ').trim();
+            const text = 'The game and all of its save files are deleted from this device. This can\'t be undone.';
+            if (!await ask('Remove ' + name + '?', text + (n ? '' : ' Mods don\'t work without DDLC.'), 'Remove')) return;
+
+            if (n === 'mod') {
+                const id = new URL(app.href).searchParams.get('m');
+                await ddlcImport.remove(id);
+                await eraseSaves(ddlcImport.savesOf(id));
+            } else if (n) {
                 settings.remove('ddlc_added_' + n);
                 for (const c of await caches.keys()) if (FREE[n][1].test(c)) await caches.delete(c);
+                try { for (const r of await navigator.serviceWorker.getRegistrations()) if (r.scope.endsWith('/' + n + '/')) await r.unregister(); } catch (e) { /* ignore */ }
+                await eraseSaves('/home/web_user/' + { afterstory: 'after-story', encore: 'encore' }[n]);
             } else {
-                settings.set('ddlc_added_' + n, '1');
-                $('home').scrollTo({ top: 0, behavior: 'smooth' });
+                await ddlcImport.removeBase();
+                await eraseSaves(SAVES);
+                for (const k of ['ddlc_chr', 'ddlc_files']) settings.remove(k);
             }
             showFree();
+            await showBase();
+            await showMods();
+        }, true);
+
+        // ---- The tutorial ----
+
+        let steps = [], step = 0;
+        const showStep = (n) => {
+            step = Math.max(0, Math.min(steps.length - 1, n));
+            for (const el of document.querySelectorAll('#tutorialPanel [data-step]')) el.hidden = el.dataset.step !== steps[step];
+            $('tutorialCount').textContent = 'Step ' + (step + 1) + ' of ' + steps.length;
+            $('tutorialBack').style.visibility = step ? '' : 'hidden';
+            $('tutorialNext').textContent = step === steps.length - 1 ? 'Done' : 'Next';
+            openPanel('tutorialPanel');
+            document.querySelector('#tutorialPanel .scroll').scrollTop = 0;
         };
+
+        Object.assign(home, {
+            tutorial(name) {
+                showHomeHint();
+                steps = ['ddlc', 'file', 'upload', 'mods'];
+                // On an iPhone, the app on the Home Screen has its own storage.
+                if (!$('homeHint').hidden) { if (isIOS) steps.unshift('screen'); else steps.push('screen'); }
+                showStep(Math.max(0, steps.indexOf(name)));
+            },
+            next() { if (step === steps.length - 1) closePanels(); else showStep(step + 1); },
+            back() { showStep(step - 1); },
+            removeGames() { removing(document.documentElement.dataset.removing !== '1'); },
+            addFree(n) {
+                settings.set('ddlc_added_' + n, '1');
+                closePanels();
+                showFree();
+            },
+        });
 
         // ---- Adding games: any number of ZIP files ----
 
@@ -1456,6 +1548,7 @@
             if (!files.length || importing) return;
             importing = true;
             document.documentElement.dataset.importing = '1';
+            await epochReady;
             $('home').scrollTo({ top: 0 });
 
             // The display stays on, a phone would stop working otherwise.
@@ -1485,7 +1578,7 @@
             document.documentElement.dataset.importing = '0';
             if (awake) awake.release().catch(() => { });
             const there = await ddlcImport.base();
-            importText([...problems, names.length && !there ? 'Now add DDLC, too: the ZIP file from ddlc.moe. Mods need it.' : ''].filter(Boolean).join('\n'));
+            importText([...problems, names.length && !there ? 'Now add DDLC, too: mods need it. The tutorial shows where to get it.' : ''].filter(Boolean).join('\n'));
 
             if (names.length && there && await ask('Added: ' + names.join(', '), 'It\'s on this device now. You can delete the ZIP file, but keeping it is safer: if the data of the browser is deleted, the game is gone, too.', files.length === 1 ? 'Play' : undefined) && files.length === 1) {
                 if (ddlc) location.hash = '#ddlc';
@@ -1496,10 +1589,8 @@
         window.addEventListener('beforeunload', (e) => { if (importing) { e.preventDefault(); e.returnValue = ''; } });
 
         for (const el of document.querySelectorAll('.iosHint')) el.hidden = !isIOS || isStandalone();
-        showFree();
-        epochReady.then(showBase);
-        showMods();
-        if (settings.get('ddlc_notice', '') !== '1') openPanel('noticePanel');
+        epochReady.then(async () => { showFree(); await showBase(); await showMods(); });
+        epochReady.then(() => { if (settings.get('ddlc_notice', '') !== '1') openPanel('noticePanel'); });
 
         // What's left of the page that the first mod had.
         if ('caches' in window && 'serviceWorker' in navigator) {

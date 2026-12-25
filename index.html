@@ -15,9 +15,9 @@
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
-    <link rel="stylesheet" href="port.css?v=22">
-    <script src="importer.js?v=22" data-site="./"></script>
-    <script src="port.js?v=22"></script>
+    <link rel="stylesheet" href="port.css?v=23">
+    <script src="importer.js?v=23" data-site="./"></script>
+    <script src="port.js?v=23"></script>
 </head>
 
 <body>
@@ -53,39 +53,15 @@
             </div>
             <div id="importBox" role="status" hidden><p class="importText"></p><div id="importTrack"><div id="importBar"></div></div></div>
 
-            <div id="more">
-                <section id="how">
-                    <h2>How it works</h2>
-                    <p><span id="ddlcState">1</span> Download <b>DDLC</b> for free from <a href="https://ddlc.moe" target="_blank" rel="noopener">ddlc.moe</a> (Windows or Mac). Mods need it, too.</p>
-                    <p><span>2</span> Download a <b>mod</b>, for example from <a href="https://dokimods.me/mods" target="_blank" rel="noopener">dokimods.me</a> (the version for PC).</p>
-                    <p><span>3</span> Tap <b>+</b> and choose the ZIP files. Everything else happens by itself.</p>
-                </section>
-
-                <section id="free">
-                    <h2>Without a ZIP file</h2>
-                    <div class="freeMod"><span><b>Monika After Story</b><br>by the Monika After Story team</span><button data-do="addFree" data-free="afterstory">Add</button></div>
-                    <div class="freeMod"><span><b>Doki Doki Encore!</b><br>by jkroth1987 and the Encore team</span><button data-do="addFree" data-free="encore">Add</button></div>
-                    <p class="hint">Open source, downloaded from the pages of their makers. They need DDLC, too.</p>
-                </section>
-
-                <section id="homeHint" hidden>
-                    <h2>Play it like an app, also without internet</h2>
-                    <p id="homeHintIOS"><b>Do this first on an iPhone or iPad:</b> tap <svg viewBox="0 0 24 24" aria-label="Share"><path d="M12 15V3M8 6.5L12 2.5l4 4M7 10H5v11h14V10h-2" /></svg> <b>Share</b>, then <b>Add to Home Screen</b>. Open the app there and add your games in it. It has its own storage.</p>
-                    <p id="homeHintOther">Choose <b>Add to Home screen</b> in the menu of your browser.</p>
-                    <button id="installButton" hidden>Add to Home screen</button>
-                </section>
-
-                <section id="rules">
-                    <h2>&#9888; Please read this</h2>
-                    <ul>
-                        <li><b>Unofficial and non-commercial.</b> Made by a fan, not by Team Salvato or the makers of any mod. DDLC belongs to Team Salvato, mods belong to their makers. Please don't report problems with this player to them.</li>
-                        <li><b>Only a player.</b> There are no games on this site. What you choose stays on your device, is never uploaded, and you're responsible for it. Only use files from official pages.</li>
-                        <li><b>Not for children (13+).</b> DDLC and its mods show depression, self-harm, suicide and disturbing scenes. Read the <a href="https://ddlc.moe/warning.html" target="_blank" rel="noopener">content warnings</a> first.</li>
-                        <li><b>Mods with sexual scenes don't work here.</b> The characters are high school students.</li>
-                        <li><b>Some mods can have mistakes here.</b> They were made for computers, and are adapted automatically.</li>
-                        <li>Are you the owner of something here, and want it changed or removed? Write to <a href="https://www.tiktok.com/@mrsunshine_original" target="_blank" rel="noopener">@mrsunshine_original</a> on TikTok, and it will be done.</li>
-                    </ul>
-                </section>
+            <div id="foot">
+                <p id="removeHint">Tap a game to remove it.</p>
+                <p class="links">
+                    <button data-do="tutorial">Tutorial</button>
+                    <button data-do="removeGames" id="removeButton" hidden>Remove a game</button>
+                    <button data-do="toHomeScreen" id="installLink" hidden>Add to Home Screen</button>
+                    <button data-do="rules">Please read this</button>
+                </p>
+                <p class="tiny">Unofficial fan project, not by Team Salvato. Not for children (13+).</p>
             </div>
         </main>
     </div>
@@ -111,7 +87,7 @@
                     <p>This site doesn't contain DDLC. Download it for free from <a href="https://ddlc.moe" target="_blank" rel="noopener">ddlc.moe</a> (the version for <b>Windows</b> or <b>Mac</b>), and choose the ZIP file here once.</p>
                     <p class="hint">It stays on your device and isn't uploaded. You can delete the ZIP file after that.</p>
                     <p class="iosHint" hidden><b>On an iPhone or iPad:</b> add this page to your Home Screen first, and choose the file there. The app has its own storage.</p>
-                    <button class="big" data-do="add">Choose the ZIP file</button>
+                    <button class="big" data-do="pick">Choose the ZIP file</button>
                     <p class="importText" role="status"></p>
                 </div>
                 <div id="ready">
@@ -216,6 +192,84 @@
             <button class="close" data-do="close" aria-label="Close">&times;</button>
             <div id="aboutText"></div>
             <p class="small">Powered by <a href="https://www.renpy.org" target="_blank" rel="noopener">Ren'Py</a>. Based on <a href="https://github.com/allclientry/ddlc-web" target="_blank" rel="noopener">ddlc-web</a> by allclientry.</p>
+        </div>
+    </div>
+
+    <div id="addPanel" class="panel" hidden>
+        <div class="scroll">
+            <button class="close" data-do="close" aria-label="Close">&times;</button>
+            <h2>Add a game</h2>
+            <p class="iosHint note" hidden><b>iPhone or iPad:</b> put this page on your Home Screen first, and add your games there. <button class="link" data-do="toHomeScreen">Show me how</button></p>
+            <div class="choices">
+                <button class="main" data-do="pick"><b>Upload ZIP</b><small>DDLC or a mod, also several at once</small></button>
+                <button data-do="tutorial"><b>Tutorial</b><small>Where do I get the ZIP file?</small></button>
+            </div>
+            <h3>Without a ZIP file</h3>
+            <div class="freeMod"><span><b>Monika After Story</b><br>by the Monika After Story team</span><button data-do="addFree" data-free="afterstory">Add</button></div>
+            <div class="freeMod"><span><b>Doki Doki Encore!</b><br>by jkroth1987 and the Encore team</span><button data-do="addFree" data-free="encore">Add</button></div>
+            <p class="small">Open source, downloaded from the pages of their makers. They need DDLC, too. Your ZIP files stay on this device.</p>
+        </div>
+    </div>
+
+    <div id="tutorialPanel" class="panel" hidden>
+        <div class="scroll">
+            <button class="close" data-do="close" aria-label="Close">&times;</button>
+            <p id="tutorialCount"></p>
+
+            <section data-step="screen">
+                <h2>Put it on your Home Screen</h2>
+                <div id="homeHint">
+                    <p id="homeHintIOS">Tap <svg viewBox="0 0 24 24" aria-label="Share"><path d="M12 15V3M8 6.5L12 2.5l4 4M7 10H5v11h14V10h-2" /></svg> <b>Share</b>, then <b>Add to Home Screen</b>.<br>Open the app from there and go on in it: it has its own storage.</p>
+                    <p id="homeHintOther">Open the menu of your browser and choose <b>Add to Home screen</b>.</p>
+                    <button id="installButton" class="go" hidden>Add to Home screen</button>
+                </div>
+                <p>Then it opens like an app, and your games also work without internet.</p>
+            </section>
+
+            <section data-step="ddlc">
+                <h2>Download DDLC</h2>
+                <p>It's free, and every mod needs it.</p>
+                <a class="go" href="https://ddlc.moe" target="_blank" rel="noopener">Open ddlc.moe</a>
+                <ol>
+                    <li>Tap <b>Download</b> on that page.</li>
+                    <li>You can pay what you want, also nothing.</li>
+                    <li>Choose <b>DDLC (Windows)</b>, also on a phone. It has about 220 MB.</li>
+                </ol>
+            </section>
+
+            <section data-step="file">
+                <h2>Leave the ZIP file as it is</h2>
+                <p>Wait until the download is finished. The file is called <b>ddlc-win.zip</b> and is in your <b>Downloads</b>.</p>
+                <p>Don't open or unpack it.</p>
+            </section>
+
+            <section data-step="upload">
+                <h2>Upload it here</h2>
+                <p>Choose <b>ddlc-win.zip</b>. Keep this page open until it's done, then DDLC is on your Home.</p>
+                <button class="go" data-do="pick">Upload ZIP</button>
+            </section>
+
+            <section data-step="mods">
+                <h2>Add mods, if you like</h2>
+                <p>Download a mod from the page of its makers, for example through dokimods.me. If there are several versions, take the one for <b>PC</b> or <b>Windows</b>.</p>
+                <a class="go" href="https://dokimods.me/mods" target="_blank" rel="noopener">Open dokimods.me</a>
+                <p>Then tap <b>+</b> and <b>Upload ZIP</b> again. Name and picture appear by themselves.</p>
+            </section>
+
+            <div class="row"><button data-do="tutorialBack" id="tutorialBack">Back</button><button data-do="tutorialNext" id="tutorialNext" class="main">Next</button></div>
+        </div>
+    </div>
+
+    <div id="rulesPanel" class="panel" hidden>
+        <div class="scroll">
+            <button class="close" data-do="close" aria-label="Close">&times;</button>
+            <h2>Please read this</h2>
+            <p><b>Unofficial and non-commercial.</b> Made by a fan, not by Team Salvato or the makers of any mod. DDLC belongs to Team Salvato, mods belong to their makers. Please don't report problems with this player to them.</p>
+            <p><b>Only a player.</b> There are no games on this site. What you choose stays on your device, is never uploaded to a server, and you're responsible for it. Only use files from official pages.</p>
+            <p><b>Not for children (13+).</b> DDLC and its mods show depression, self-harm, suicide and disturbing scenes. Read the <a href="https://ddlc.moe/warning.html" target="_blank" rel="noopener">content warnings</a> first.</p>
+            <p><b>Mods with sexual scenes don't work here.</b> The characters are high school students.</p>
+            <p><b>Some mods can have mistakes here.</b> They were made for computers, and are adapted automatically.</p>
+            <p>Are you the owner of something here, and want it changed or removed? Write to <a href="https://www.tiktok.com/@mrsunshine_original" target="_blank" rel="noopener">@mrsunshine_original</a> on TikTok, and it will be done.</p>
         </div>
     </div>
 

@@ -23,7 +23,7 @@
 
 1. Download DDLC from [ddlc.moe](https://ddlc.moe) (the version for Windows or Mac). This is only needed once.
 2. Download a mod if you like (the version for PC), for example from [dokimods.me](https://dokimods.me/mods).
-3. Tap **+** and choose the ZIP files, also several at once and in any order. The player finds out what they are, and
+3. Tap **+**, then **Upload ZIP**, and choose the ZIP files, also several at once and in any order. The player finds out what they are, and
    takes the name and the logo from them. A ZIP file inside a ZIP file and an Android version (`.apk`) work, too.
 4. Tap the game and choose **Mobile** or **PC**.
 
@@ -31,7 +31,9 @@
 jkroth1987 and the Encore team are open source. The browser downloads them from the repositories of their makers
 ([Monika After Story](https://github.com/Monika-After-Story/MonikaModDev),
 [Encore](https://github.com/jkroth1987/DDEncore)), so they don't need a ZIP file: tap
-*Add* on Home. They need DDLC, too.
+**+** and then *Add*. They need DDLC, too.
+
+The **Tutorial** on Home shows this step by step, and **Remove a game** deletes a game with its save files.
 
 The ZIP files can be deleted after that. Everything is kept in the storage of the browser, so it's gone if the data of
 the browser is deleted. On an iPhone or iPad, add the page to the Home Screen first: the app has its own storage.
