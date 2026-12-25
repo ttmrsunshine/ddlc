@@ -9,7 +9,7 @@
  * under the same name, so they are only downloaded once.
  */
 
-const VERSION = '8';
+const VERSION = '9';
 const BUILD = '4'; // The number in the names of the engine and its archive.
 
 const SHELL = 'mas-app-shell-' + VERSION;
