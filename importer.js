@@ -395,21 +395,22 @@
     // Counts screening signals per script without exposing matched dialogue.
     function screeningStats(scripts) {
         const count = (t, pattern) => (t.match(new RegExp(pattern.source, pattern.flags)) || []).length;
-        const byScript = scripts.map(([path, t]) => ({
+        const all = scripts.map(([path, t]) => ({
             file: base(path),
             act: count(t, SCENES.act),
             touch: count(t, SCENES.touch),
             undress: count(t, SCENES.undress),
             intimate: count(t, INTIMATE),
-        })).filter(x => x.act || x.touch || x.undress || x.intimate)
+        }));
+        const byScript = all.filter(x => x.act || x.touch || x.undress || x.intimate)
           .sort((a, b) => (b.act * 3 + b.touch * 2 + b.undress + b.intimate) - (a.act * 3 + a.touch * 2 + a.undress + a.intimate))
           .slice(0, 8);
         return {
             scripts: scripts.length,
-            act: byScript.reduce((n, x) => n + x.act, 0),
-            touch: byScript.reduce((n, x) => n + x.touch, 0),
-            undress: byScript.reduce((n, x) => n + x.undress, 0),
-            intimate: byScript.reduce((n, x) => n + x.intimate, 0),
+            act: all.reduce((n, x) => n + x.act, 0),
+            touch: all.reduce((n, x) => n + x.touch, 0),
+            undress: all.reduce((n, x) => n + x.undress, 0),
+            intimate: all.reduce((n, x) => n + x.intimate, 0),
             byScript,
         };
     }
