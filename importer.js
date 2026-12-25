@@ -392,15 +392,26 @@
     // clothes, so a few of these are enough wherever they are.
     const INTIMATE = /\b(?:(?:unbutton|unhook|unclasp|unzip)\w* (?:off )?her|(?:slid|slip|pull|tak|took|remov)\w* (?:off )?(?:her|my) (?:own )?(?:\w+ )?(?:bra|panties|underwear|boxers))\b/gi;
 
-    // Counts screening signals without exposing any matched dialogue.
+    // Counts screening signals per script without exposing matched dialogue.
     function screeningStats(scripts) {
-        const total = (pattern) => scripts.reduce((n, [, t]) => n + (t.match(pattern) || []).length, 0);
+        const count = (t, pattern) => (t.match(new RegExp(pattern.source, pattern.flags)) || []).length;
+        const all = scripts.map(([path, t]) => ({
+            file: base(path),
+            act: count(t, SCENES.act),
+            touch: count(t, SCENES.touch),
+            undress: count(t, SCENES.undress),
+            intimate: count(t, INTIMATE),
+        }));
+        const byScript = all.filter(x => x.act || x.touch || x.undress || x.intimate)
+          .sort((a, b) => (b.act * 3 + b.touch * 2 + b.undress + b.intimate) - (a.act * 3 + a.touch * 2 + a.undress + a.intimate))
+          .slice(0, 8);
         return {
             scripts: scripts.length,
-            act: total(SCENES.act),
-            touch: total(SCENES.touch),
-            undress: total(SCENES.undress),
-            intimate: total(INTIMATE),
+            act: all.reduce((n, x) => n + x.act, 0),
+            touch: all.reduce((n, x) => n + x.touch, 0),
+            undress: all.reduce((n, x) => n + x.undress, 0),
+            intimate: all.reduce((n, x) => n + x.intimate, 0),
+            byScript,
         };
     }
 
@@ -576,7 +587,8 @@
         const why = tooSexual(textsToCheck);
         if (why) {
             const stats = screeningStats(textsToCheck);
-            const details = 'Screening diagnostics: ' + stats.scripts + ' scripts checked; act=' + stats.act + ', touch=' + stats.touch + ', undress=' + stats.undress + ', intimate=' + stats.intimate + '.';
+            const files = stats.byScript.map(x => x.file + '[act=' + x.act + ',touch=' + x.touch + ',undress=' + x.undress + ',intimate=' + x.intimate + ']').join('; ');
+            const details = 'Screening diagnostics: ' + stats.scripts + ' scripts checked; act=' + stats.act + ', touch=' + stats.touch + ', undress=' + stats.undress + ', intimate=' + stats.intimate + '. Top files: ' + (files || 'none') + '.';
             throw new Problem('This mod can\'t be played here, because it contains sexual scenes (' + why + '). The characters are high school students, so this player doesn\'t support that. ' + details + ' Is this a mistake? Write to @mrsunshine_original on TikTok.');
         }
 
