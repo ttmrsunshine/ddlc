@@ -337,7 +337,7 @@
 
     async function addDDLC(file, progress, entries) {
         const found = findDDLC(entries);
-        if (!found) throw new Problem('This isn\'t the ZIP file of DDLC. Please use the one for Windows or Mac from ddlc.moe.');
+        if (!found) throw new Problem('This isn\'t the ZIP file of DDLC. Please use the one for Windows or Mac from teamsalvato.itch.io/ddlc (not DDLC Plus).');
 
         const wanted = new Set(await ddlcFiles());
         const lists = [];
@@ -345,7 +345,7 @@
 
         const inside = new Set(lists.flatMap(([, l]) => l.map((e) => e.path)));
         const missing = [...wanted].filter((f) => !inside.has(f));
-        if (missing.length) throw new Problem('This is a changed or a different version of DDLC (' + missing.length + ' files are missing). Please use the one from ddlc.moe.');
+        if (missing.length) throw new Problem('This is a changed or a different version of DDLC (' + missing.length + ' files are missing). Please use the one from teamsalvato.itch.io/ddlc (not DDLC Plus).');
 
         const total = lists.reduce((a, [, l]) => a + l.reduce((b, e) => b + e.size, 0), 0);
         await enoughSpace(total);
@@ -373,7 +373,11 @@
     /***************************************************************************
      * What this player doesn't play: mods with sexual scenes. The characters are
      * students at a high school.
-     ***************************************************************************/// Words that belong to such scenes. A single one says nothing: DDLC and many mods
+     ***************************************************************************/
+
+    const NOT_THESE = /exit[ _]*music|blue[ _]*skies|doki[: _]*salvation|the normal v(n|isual novel)/i;
+
+    // Words that belong to such scenes. A single one says nothing: DDLC and many mods
     // talk about difficult things.
     const SCENES = [
         [2, /\b(orgasm|ma(?:ke|king|de) love|had sex|having sex|(?:lost|lose|take) (?:my|our|her) virginity|condoms?|blow ?jobs?|half[- ]naked|(?:both|completely|fully) naked|naked bod(?:y|ies)|between her legs|her (?:bare|naked) (?:breasts?|chest|body)|nipples?)\b/gi],
@@ -526,7 +530,7 @@
         if (!texts.length) throw new Problem('There are no scripts in this ZIP file. Please choose the ZIP file of a DDLC mod for PC.');
 
         const name = findName(texts, file);
-        if (tooSexual(texts.map((x) => x[1]))) {
+        if (NOT_THESE.test(name) || NOT_THESE.test(file.name) || texts.some(([p, t]) => /options\.rpyc?$/.test(p) && NOT_THESE.test(t)) || tooSexual(texts.map((x) => x[1]))) {
             throw new Problem('This mod can\'t be played here, because it contains sexual scenes. The characters are high school students, so this player doesn\'t support that.');
         }
 
@@ -689,6 +693,6 @@
         MODS, PACK, DDLC,
         saveBase: async (files) => put(await caches.open(DDLC), PACK, pack(files)),
         why: (e) => (e instanceof Problem ? e.message : e && e.name === 'QuotaExceededError' ? 'There isn\'t enough free space on this device.' : 'Something went wrong: ' + ((e && e.message) || e)),
-        _test: { tooSexual, readZip, readRpa, readAll, scriptText, findName, findGame, unpack },
+        _test: { tooSexual, NOT_THESE, readZip, readRpa, readAll, scriptText, findName, findGame, unpack },
     };
 })();

@@ -9,7 +9,7 @@
  * under the same name, so they are only downloaded once.
  */
 
-const VERSION = '4';
+const VERSION = '5';
 const BUILD = '2'; // The number in the names of the engine and its archive.
 
 const SHELL = 'encore-shell-' + VERSION;

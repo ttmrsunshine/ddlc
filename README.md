@@ -8,7 +8,7 @@
 > scenes of DDLC, and no mod. Players choose files that they have downloaded themselves. The files stay on their device
 > and are never uploaded.
 >
-> **Please get the official game.** It's free at [ddlc.moe](https://ddlc.moe) and on Steam. You can support its
+> **Please get the official game.** It's free at [teamsalvato.itch.io/ddlc](https://teamsalvato.itch.io/ddlc) and on Steam. You can support its
 > creators by buying *Doki Doki Literature Club Plus!*
 >
 > **Content warning:** DDLC and its mods show depression, self-harm, suicide and very disturbing scenes. They're not for
@@ -21,7 +21,7 @@
 
 ## How to play
 
-1. Download DDLC from [ddlc.moe](https://ddlc.moe) (the version for Windows or Mac). This is only needed once.
+1. Download DDLC from [teamsalvato.itch.io/ddlc](https://teamsalvato.itch.io/ddlc) (the version for Windows or Mac). This is only needed once.
 2. Download a mod if you like (the version for PC), for example from [dokimods.me](https://dokimods.me/mods).
 3. Tap **+**, then **Upload ZIP**, and choose the ZIP files, also several at once and in any order. The player finds out what they are, and
    takes the name and the logo from them. A ZIP file inside a ZIP file and an Android version (`.apk`) work, too.

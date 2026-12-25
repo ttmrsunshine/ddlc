@@ -324,7 +324,7 @@
         progress('Reading the file\u2026');
         const entries = await readZip(file);
         const found = findDDLC(entries);
-        if (!found) throw new Problem('This isn\'t the ZIP file of DDLC. Please use the one for Windows or Mac from ddlc.moe.');
+        if (!found) throw new Problem('This isn\'t the ZIP file of DDLC. Please use the one for Windows or Mac from teamsalvato.itch.io/ddlc (not DDLC Plus).');
 
         const wanted = new Set(await ddlcFiles());
         const lists = [];
@@ -332,7 +332,7 @@
 
         const inside = new Set(lists.flatMap(([, l]) => l.map((e) => e.path)));
         const missing = [...wanted].filter((f) => !inside.has(f));
-        if (missing.length) throw new Problem('This is a changed or a different version of DDLC (' + missing.length + ' files are missing). Please use the one from ddlc.moe.');
+        if (missing.length) throw new Problem('This is a changed or a different version of DDLC (' + missing.length + ' files are missing). Please use the one from teamsalvato.itch.io/ddlc (not DDLC Plus).');
 
         const total = lists.reduce((a, [, l]) => a + l.reduce((b, e) => b + e.size, 0), 0);
         await enoughSpace(total);
