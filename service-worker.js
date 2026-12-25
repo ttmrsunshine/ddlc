@@ -8,7 +8,7 @@
  * under the same name, so they are only downloaded once.
  */
 
-const VERSION = '26';
+const VERSION = '27';
 const BUILD = '15'; // The number in the names of the engine and its archive.
 
 const SHELL = 'ddlc-shell-' + VERSION;
