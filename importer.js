@@ -512,24 +512,35 @@
         }
 
         const sameArchive = new Set(pack0.size ? archives.filter(isOriginal) : []);
-        // The scripts of DDLC are added by the player where they're needed.
-        const ddlcScripts = [...found.values()].some((f) => isScript(f.path) && !(f.rpa && sameArchive.has(f.rpa)));
 
         // ---- The scripts come first: is it a mod that can be played here? ----
 
-        const scripts = [...found.values()].filter((f) => isScript(f.path) && !(ddlcScripts && f.rpa && sameArchive.has(f.rpa)));
+        const scripts = [...found.values()].filter((f) => isScript(f.path));
         const data = new Map();
         await readAll(file, scripts, (f, d) => { data.set(f.path, d); });
         const texts = [];
+        const textsToCheck = [];
+        const baseCache = await caches.open(DDLC);
         for (const [p, d] of data) {
             // Of a script and its translation, one is enough.
             if (/c$/.test(p) && data.has(p.slice(0, -1))) { data.delete(p); found.delete(p); continue; }
-            texts.push([p, await scriptText(d)]);
+            const script = await scriptText(d);
+            texts.push([p, script]);
+
+            // A bundled mod can include untouched DDLC scripts. Compare actual file
+            // contents with the installed game, rather than relying on archive sizes.
+            const original = await baseCache.match(GAME + encode(p));
+            let unchanged = false;
+            if (original) {
+                const bytes = new Uint8Array(await original.arrayBuffer());
+                unchanged = bytes.length === d.length && bytes.every((value, i) => value === d[i]);
+            }
+            if (!unchanged) textsToCheck.push(script);
         }
         if (!texts.length) throw new Problem('There are no scripts in this ZIP file. Please choose the ZIP file of a DDLC mod for PC.');
 
         const name = findName(texts, file);
-        if (tooSexual(texts.map((x) => x[1]))) {
+        if (tooSexual(textsToCheck)) {
             throw new Problem('This mod can\'t be played here, because it contains sexual scenes. The characters are high school students, so this player doesn\'t support that.');
         }
 

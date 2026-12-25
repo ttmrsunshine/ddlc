@@ -9,7 +9,7 @@
 
     // The page, and the files of the engine it belongs to. The same numbers are in
     // service-worker.js, and the first one is in index.html, too.
-    const VERSION = '24';
+    const VERSION = '25';
     const BUILD = '15';
     const ENGINE = 'renpy-' + BUILD + '.js';
     const GAME_ZIP = 'game-' + BUILD + '.zip';
@@ -1515,9 +1515,10 @@
         };
 
         Object.assign(home, {
-            tutorial(name) {
+            async tutorial(name) {
                 showHomeHint();
-                steps = ['ddlc', 'file', 'upload', 'mods'];
+                // Once DDLC is installed, take players straight to the mod-download step.
+                steps = await ddlcImport.base() ? ['mods'] : ['ddlc', 'file', 'upload', 'mods'];
                 // On an iPhone, the app on the Home Screen has its own storage.
                 if (!$('homeHint').hidden) { if (isIOS) steps.unshift('screen'); else steps.push('screen'); }
                 showStep(Math.max(0, steps.indexOf(name)));
