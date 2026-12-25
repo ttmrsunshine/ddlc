@@ -587,8 +587,8 @@
         const why = tooSexual(textsToCheck);
         if (why) {
             const stats = screeningStats(textsToCheck);
-            const files = stats.byScript.map(x => x.file + '[act=' + x.act + ',touch=' + x.touch + ',undress=' + x.undress + ',intimate=' + x.intimate + ']').join('; ');
-            const details = 'Screening diagnostics: ' + stats.scripts + ' scripts checked; act=' + stats.act + ', touch=' + stats.touch + ', undress=' + stats.undress + ', intimate=' + stats.intimate + '. Top files: ' + (files || 'none') + '.';
+            const files = stats.byScript.map(x => '  ' + x.file + ' [act=' + x.act + ', touch=' + x.touch + ', undress=' + x.undress + ', intimate=' + x.intimate + ']').join('\n');
+            const details = '\n\nScreening diagnostics: ' + stats.scripts + ' scripts checked; act=' + stats.act + ', touch=' + stats.touch + ', undress=' + stats.undress + ', intimate=' + stats.intimate + '.\nFiles with matches:\n' + (files || '  none') + '\n';
             throw new Problem('This mod can\'t be played here, because it contains sexual scenes (' + why + '). The characters are high school students, so this player doesn\'t support that. ' + details + ' Is this a mistake? Write to @mrsunshine_original on TikTok.');
         }
 
