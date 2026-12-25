@@ -593,6 +593,24 @@
         matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
     const isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 
+    // Keep the launcher upright, and turn the screen sideways only while a game runs.
+    function lockGameOrientation() {
+        if (detected !== 'mobile' || !screen.orientation || !screen.orientation.lock) return;
+        try {
+            const result = screen.orientation.lock('landscape');
+            if (result && result.catch) result.catch(() => { });
+        } catch (e) { /* Not supported on every mobile browser. */ }
+    }
+
+    function unlockGameOrientation() {
+        try {
+            if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+        } catch (e) { /* Not supported on every mobile browser. */ }
+    }
+
+    // A previous game session may have left the app in landscape.
+    unlockGameOrientation();
+
     function setFullscreen(on) {
         const root = document.documentElement;
         try {
@@ -602,9 +620,7 @@
                 if (r && r.then) {
                     r.then(() => {
                         // The game is wide. Phones would show it tiny otherwise.
-                        if (detected === 'mobile' && Math.min(screen.width, screen.height) < 600 && screen.orientation && screen.orientation.lock) {
-                            screen.orientation.lock('landscape').catch(() => { });
-                        }
+                        if (detected === 'mobile' && Math.min(screen.width, screen.height) < 600) lockGameOrientation();
                         // Escape opens the menu of the game. (Chrome and Edge: hold it
                         // down to leave full screen.)
                         if (detected === 'pc' && navigator.keyboard && navigator.keyboard.lock) {
@@ -727,7 +743,10 @@
         applyPreset();
 
         // These all need the tap that got us here.
-        if (detected === 'mobile' && !isStandalone()) setFullscreen(true);
+        if (detected === 'mobile') {
+            if (!isStandalone()) setFullscreen(true);
+            else lockGameOrientation();
+        }
         try {
             const c = new (window.AudioContext || window.webkitAudioContext)();
             const s = c.createBufferSource();
@@ -860,6 +879,7 @@
 
     window.ddlcReload = function () {
         leaving = true;
+        unlockGameOrientation();
         folderReady = false;
         sync(() => location.reload());
     };
@@ -867,6 +887,7 @@
     // DDLC closes itself a few times. That's part of the story.
     function gameExited() {
         leaving = true;
+        unlockGameOrientation();
         sync(() => {
             closePanels();
             $('exit').hidden = false;
