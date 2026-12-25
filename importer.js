@@ -511,7 +511,9 @@
             for (const x of entries) if (x.name.startsWith(up) && !SKIP.test(x.name)) found.set('../characters/' + base(x.name), { path: '../characters/' + base(x.name), size: x.size, x });
         }
 
-        const sameArchive = new Set(pack0.size ? archives.filter(isOriginal) : []);
+        // Recognize the original game archives even when the base pack has no extra files.
+        // Otherwise their scripts can be mistaken for mod scripts and trigger false positives.
+        const sameArchive = new Set(archives.filter(isOriginal));
         // The scripts of DDLC are added by the player where they're needed.
         const ddlcScripts = [...found.values()].some((f) => isScript(f.path) && !(f.rpa && sameArchive.has(f.rpa)));
 
