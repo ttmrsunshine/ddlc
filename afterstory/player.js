@@ -13,7 +13,7 @@
 
     // The page, and the files of the engine it belongs to. The same numbers are in
     // service-worker.js and index.html.
-    const VERSION = '9';
+    const VERSION = '10';
     const BUILD = '4';
     const ENGINE = 'engine-' + BUILD + '.js';
     const GAME_ZIP = 'player-' + BUILD + '.zip';
