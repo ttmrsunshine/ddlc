@@ -50,9 +50,7 @@ Most mods were made with Ren'Py 6 and Python 2 for computers. The player adapts 
 * If a mod makes a mistake while it runs, it goes on where that's possible instead of stopping
 * It loads pictures and music only when they're needed
 
-Not every mod works. **Mods with sexual scenes are refused:** the characters are high school students. The player looks for
-places in the scripts where such things come together (see `tooSexual()` in `importer.js`). Single words, changing clothes
-or serious topics are fine.
+Not every mod works.
 
 | | |
 | --- | --- |

@@ -357,58 +357,6 @@
         knownBase = true;
     }
 
-    /***************************************************************************
-     * What this player doesn't play: mods with sexual scenes. The characters are
-     * students at a high school.
-     ***************************************************************************/// Words that belong to such scenes. A single one says nothing: DDLC and many mods
-    // talk about difficult things.
-    // Generic words and isolated clothing references must never be enough to block a mod.
-    // Require explicit, independent signals in the same short passage, as in the main player.
-    const SCENES = {
-        act: /\b(?:orgasm\w*|ma(?:ke|king|de) love|had sex|having sex|have sex with|(?:lost|lose|take) (?:my|our|her) virginity|condoms?|blow ?jobs?|(?:both|completely|fully) naked|naked bod(?:y|ies))\b/gi,
-        touch: /\b(?:between her legs|her (?:bare|naked) (?:breasts?|chest|body)|nipples?|under(?:neath)? (?:her|my) (?:\w+ )?(?:bra|panties|underwear)|(?:in|down)(?:to|side)? (?:her|my) (?:pants|panties|underwear)|underneath (?:her|my) pants)\b/gi,
-        undress: /\b(?:unbutton|unhook|unclasp|unzip|slid|slip|pull|tak|took|remov)\w* (?:off )?(?:of )?(?:her|my) (?:own )?(?:\w+ )?(?:bra|panties|underwear|shorts|skirt|shirt|pants|clothes|blouse|boxers)\b/gi,
-    };
-    const INTIMATE = /\b(?:(?:unbutton|unhook|unclasp|unzip)\w* (?:off )?her|(?:slid|slip|pull|tak|took|remov)\w* (?:off )?(?:her|my) (?:own )?(?:\w+ )?(?:bra|panties|underwear|boxers))\b/gi;
-    const NEAR = 250;
-
-    // Keep clear self-descriptions of explicit material as a high-confidence signal.
-    const SAYS_SO = /\b(?:contains?|includes?|features?) (?:(?!no\b|not\b|without\b)[\w-]+,? ){0,5}(?:sexual(?:ly explicit)? (?:content|scenes?)|sex scenes?|nsfw (?:content|scenes?)|18\+ (?:content|scenes?))\b/i;
-
-    function tooSexual(texts) {
-        for (const t of texts) {
-            if (SAYS_SO.test(t)) return true;
-
-            const hits = [];
-            for (const kind in SCENES) {
-                for (const m of t.matchAll(SCENES[kind])) {
-                    hits.push([m.index, kind, m[0].toLowerCase()]);
-                }
-            }
-
-            // Clothing/action matches can support a touch signal, but cannot
-            // count twice when the same phrase already matched undressing.
-            const undressRanges = [...t.matchAll(SCENES.undress)]
-                .map(m => [m.index, m.index + m[0].length]);
-            for (const m of t.matchAll(INTIMATE)) {
-                const end = m.index + m[0].length;
-                const duplicate = undressRanges.some(([a, b]) => m.index < b && end > a);
-                if (!duplicate) hits.push([m.index, 'touch', m[0].toLowerCase()]);
-            }
-
-            hits.sort((a, b) => a[0] - b[0]);
-            for (let i = 0; i < hits.length; i++) {
-                const kinds = { act: new Set(), touch: new Set(), undress: new Set() };
-                for (let j = i; j < hits.length && hits[j][0] - hits[i][0] < NEAR; j++) {
-                    kinds[hits[j][1]].add(hits[j][2]);
-                }
-                // Require all three independent contextual categories together.
-                if (kinds.act.size >= 1 && kinds.touch.size >= 1 && kinds.undress.size >= 1) return true;
-            }
-        }
-        return false;
-    }
-
     // The text in a script. Those that have been translated by Ren'Py are packed.
     async function scriptText(data) {
         if (text(data.subarray(0, 10)) !== 'RENPY RPC2') {
@@ -555,10 +503,6 @@
         if (!texts.length) throw new Problem('There are no scripts in this ZIP file. Please choose the ZIP file of a DDLC mod for PC.');
 
         const name = findName(texts, file);
-        if (tooSexual(texts.map((x) => x[1]))) {
-            throw new Problem('This mod can\'t be played here, because it contains sexual scenes. The characters are high school students, so this player doesn\'t support that.');
-        }
-
         // ---- Then everything else ----
 
         const files = [];
@@ -673,6 +617,6 @@
         MODS, PACK, DDLC,
         saveBase: async (files) => put(await caches.open(DDLC), PACK, pack(files)),
         why: (e) => (e instanceof Problem ? e.message : e && e.name === 'QuotaExceededError' ? 'There isn\'t enough free space on this device.' : 'Something went wrong: ' + ((e && e.message) || e)),
-        _test: { tooSexual, readZip, readRpa, readAll, scriptText, findName, findGame, unpack },
+        _test: { readZip, readRpa, readAll, scriptText, findName, findGame, unpack },
     };
 })();
