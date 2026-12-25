@@ -370,83 +370,6 @@
         knownBase = true;
     }
 
-    /***************************************************************************
-     * What this player doesn't play: mods with sexual scenes. The characters are
-     * students at a high school.
-     ***************************************************************************/
-
-    // How sexual scenes are recognised. No single word is enough, wherever it is:
-    // changing clothes, a joke, or a talk about a serious topic is fine. It has to
-    // come together in one place: the act itself, and undressing or touching.
-    const SCENES = {
-        act: /\b(?:orgasm\w*|ma(?:ke|king|de) love|had sex|having sex|have sex with|(?:lost|lose|take) (?:my|our|her) virginity|condoms?|blow ?jobs?|(?:both|completely|fully) naked|naked bod(?:y|ies))\b/gi,
-        touch: /\b(?:between her legs|her (?:bare|naked) (?:breasts?|chest|body)|nipples?|under(?:neath)? (?:her|my) (?:\w+ )?(?:bra|panties|underwear)|(?:in|down)(?:to|side)? (?:her|my) (?:pants|panties|underwear)|underneath (?:her|my) pants)\b/gi,
-        undress: /\b(?:unbutton|unhook|unclasp|unzip|slid|slip|pull|tak|took|remov)\w* (?:off )?(?:of )?(?:her|my) (?:own )?(?:\w+ )?(?:bra|panties|underwear|shorts|skirt|shirt|pants|clothes|blouse|boxers)\b/gi,
-    };
-    const NEAR = 250; // Require signals to occur in the same short passage to reduce unrelated matches.
-
-    // Some mods say it themselves.
-    const SAYS_SO = /\b(?:contains?|includes?|features?) (?:(?!no\b|not\b|without\b)[\w-]+,? ){0,5}(?:sexual(?:ly explicit)? (?:content|scenes?)|sex scenes?|nsfw (?:content|scenes?))\b/i;
-
-    // Undressing somebody else, or down to the underwear. This isn't changing
-    // clothes, so a few of these are enough wherever they are.
-    const INTIMATE = /\b(?:(?:unbutton|unhook|unclasp|unzip)\w* (?:off )?her|(?:slid|slip|pull|tak|took|remov)\w* (?:off )?(?:her|my) (?:own )?(?:\w+ )?(?:bra|panties|underwear|boxers))\b/gi;
-
-    // Counts screening signals per script without exposing matched dialogue.
-    function screeningStats(scripts) {
-        const count = (t, pattern) => (t.match(new RegExp(pattern.source, pattern.flags)) || []).length;
-        const all = scripts.map(([path, t]) => ({
-            file: base(path),
-            act: count(t, SCENES.act),
-            touch: count(t, SCENES.touch),
-            // These are detector-internal clothing/action matches, not proof of
-            // sexual content. Keep them out of user-facing diagnostic totals.
-            undress: count(t, SCENES.undress),
-            intimate: count(t, INTIMATE),
-        }));
-        return {
-            scripts: scripts.length,
-            act: all.reduce((n, x) => n + x.act, 0),
-            touch: all.reduce((n, x) => n + x.touch, 0),
-            // Only report the two contextual evidence categories. Clothing
-            // vocabulary is too ambiguous to present as a content classification.
-            byScript: all.filter(x => x.act || x.touch)
-              .map(({file, act, touch}) => ({file, act, touch}))
-              .sort((a, b) => (b.act * 3 + b.touch * 2) - (a.act * 3 + a.touch * 2))
-              .slice(0, 8),
-        };
-    }
-
-    // Returns why it can't be played, or null.
-    function tooSexual(scripts) {
-        for (const [path, t] of scripts) {
-            if (/(^|\/)(options|splash|screens|script)\.rpyc?$/.test(path) && SAYS_SO.test(t)) return 'the mod says so itself, in ' + base(path);
-
-            const hits = [];
-            for (const kind in SCENES) for (const m of t.matchAll(SCENES[kind])) hits.push([m.index, kind, m[0].toLowerCase()]);
-            // Intimate-apparel references are supporting evidence, but an
-            // undressing match must not be counted a second time as touching.
-            // Otherwise one phrase can satisfy two independent signal categories.
-            const undressRanges = [...t.matchAll(SCENES.undress)]
-                .map(m => [m.index, m.index + m[0].length]);
-            for (const m of t.matchAll(INTIMATE)) {
-                const end = m.index + m[0].length;
-                const duplicatesUndress = undressRanges.some(([start, stop]) => m.index < stop && end > start);
-                if (!duplicatesUndress) hits.push([m.index, 'touch', m[0].toLowerCase()]);
-            }
-            hits.sort((a, b) => a[0] - b[0]);
-
-            for (let i = 0; i < hits.length; i++) {
-                const words = { act: new Set(), touch: new Set(), undress: new Set() };
-                for (let k = i; k < hits.length && hits[k][0] - hits[i][0] < NEAR; k++) words[hits[k][1]].add(hits[k][2]);
-                const act = words.act.size, touch = words.touch.size, undress = words.undress.size;
-                // A scene needs an act signal plus both a touch signal and a separate undressing signal. This avoids blocking scripts merely because several explicit terms appear in unrelated dialogue.
-                if (act >= 1 && touch >= 1 && undress >= 1 && act * 2 + touch * 2 + undress >= 4) return 'scene rule in ' + base(path) + ' (act=' + act + ', touch=' + touch + ', undress=' + undress + ')';
-            }
-        }
-        return null;
-    }
-
     // The text in a script. Those that have been translated by Ren'Py are packed.
     async function scriptText(data) {
         if (text(data.subarray(0, 10)) !== 'RENPY RPC2') {
@@ -575,35 +498,15 @@
         const data = new Map();
         await readAll(file, scripts, (f, d) => { data.set(f.path, d); });
         const texts = [];
-        const textsToCheck = [];
-        const baseCache = await caches.open(DDLC);
         for (const [p, d] of data) {
             // Of a script and its translation, one is enough.
             if (/c$/.test(p) && data.has(p.slice(0, -1))) { data.delete(p); found.delete(p); continue; }
             const script = await scriptText(d);
             texts.push([p, script]);
-
-            // A bundled mod can include untouched DDLC scripts. Compare actual file
-            // contents with the installed game, rather than relying on archive sizes.
-            const original = await baseCache.match(GAME + encode(p));
-            const bytes = original ? new Uint8Array(await original.arrayBuffer()) : pack0.get(p);
-            const unchanged = !!bytes && bytes.length === d.length && bytes.every((value, i) => value === d[i]);
-            if (!unchanged) textsToCheck.push([p, script]);
         }
         if (!texts.length) throw new Problem('There are no scripts in this ZIP file. Please choose the ZIP file of a DDLC mod for PC.');
 
         const name = findName(texts, file);
-        const why = tooSexual(textsToCheck);
-        if (why) {
-            const stats = screeningStats(textsToCheck);
-            const files = stats.byScript.length
-                ? stats.byScript.map((x, i) => (i + 1) + ') ' + x.file + ' (act ' + x.act + ', touch ' + x.touch + ')').join('; ')
-                : 'none';
-            const details = '\n\nSCREENING DIAGNOSTICS: ' + stats.scripts + ' scripts checked; ' +
-                stats.act + ' act matches; ' + stats.touch + ' touch matches. ' +
-                'FILES WITH MATCHES: ' + files + '.';
-            throw new Problem('This mod can\'t be played here, because it contains sexual scenes (' + why + '). The characters are high school students, so this player doesn\'t support that. ' + details + ' Is this a mistake? Write to @mrsunshine_original on TikTok.');
-        }
 
         // ---- Then everything else ----
 
@@ -764,6 +667,6 @@
         MODS, PACK, DDLC,
         saveBase: async (files) => put(await caches.open(DDLC), PACK, pack(files)),
         why: (e) => (e instanceof Problem ? e.message : e && e.name === 'QuotaExceededError' ? 'There isn\'t enough free space on this device.' : 'Something went wrong: ' + ((e && e.message) || e)),
-        _test: { tooSexual, screeningStats, readZip, readRpa, readAll, scriptText, findName, findGame, unpack },
+        _test: { readZip, readRpa, readAll, scriptText, findName, findGame, unpack },
     };
 })();
