@@ -59,10 +59,13 @@ WEB_FRAME = 100001 # emscripten.sleep(WEB_FRAME): wait until the next frame is d
 if renpy.emscripten and not emscripten.run_script_int("window.ddlcSleep ? 1 : 0"):
     WEB_FRAME = 0 # Another page, which doesn't know about this.
 
-WEB_IDLE_REDRAW = 2.0 # When nothing changes, only redraw this often (seconds).
+WEB_IDLE_REDRAW = 10.0 # When nothing changes, only redraw this often (seconds).
 
 web_last_yield = 0.0
 web_last_draw = 0.0
+web_last_event = 0.0 # The last time something else than PERIODIC happened.
+web_last_periodic = 0.0
+web_calm = False
 
 
 def web_yield():
@@ -3091,19 +3094,40 @@ class Interface(object):
 
         if renpy.emscripten:
 
-            global web_last_yield
+            global web_last_yield, web_last_event, web_last_periodic, web_calm
 
             emscripten.sleep(0)
             self.web_tick()
 
             while True:
                 ev = pygame.event.poll()
-                if ev.type != pygame.NOEVENT:
+
+                now = time.time()
+                calm = now - web_last_event > 3.0
+
+                if calm != web_calm:
+                    web_calm = calm
+                    pygame.time.set_timer(PERIODIC, 250 if calm else PERIODIC_INTERVAL)
+
+                if ev.type == PERIODIC:
+                    # This comes 20 times a second. While nothing moves and nobody
+                    # does anything, it's enough to handle a few of them.
+                    if (not calm) or (now - web_last_periodic > 0.2):
+                        web_last_periodic = now
+                        break
+
+                elif ev.type != pygame.NOEVENT:
+                    web_last_event = now
+
+                    if web_calm:
+                        web_calm = False
+                        pygame.time.set_timer(PERIODIC, PERIODIC_INTERVAL)
+
                     break
 
                 # Input, timers and buttons of the page end this sleep early
                 # (ddlcWake in port.js).
-                emscripten.sleep(60)
+                emscripten.sleep(250 if calm else 60)
                 self.web_tick()
 
             web_last_yield = time.time()

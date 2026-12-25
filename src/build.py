@@ -20,7 +20,7 @@ import tempfile
 import zipfile
 
 HERE = pathlib.Path(__file__).resolve().parent
-ARCHIVE = HERE.parent / "game-14.zip"
+ARCHIVE = HERE.parent / "game-15.zip"
 
 # These are compressed already.
 STORED = (".png", ".jpg", ".ogg")

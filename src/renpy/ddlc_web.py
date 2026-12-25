@@ -347,9 +347,19 @@ def arrow(trans, st, at):
 
     delay = ARROW[preset]
 
+    if delay and device == "mobile":
+        delay = max(delay, 1.0 / 20)
+
     if delay is None:
         trans.alpha = 0.85
         trans.xoffset = -2
+        return None
+
+    # Whoever takes longer than this is thinking, or has put the phone away. The
+    # arrow stops where it's completely visible, and nothing is drawn any more.
+    if st >= (6.75 if device == "mobile" else 15.75):
+        trans.alpha = 1.0
+        trans.xoffset = 0
         return None
 
     arrow_time = time.time()

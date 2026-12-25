@@ -9,8 +9,8 @@
 
     // The page, and the files of the engine it belongs to. The same numbers are in
     // service-worker.js, and the first one is in index.html, too.
-    const VERSION = '21';
-    const BUILD = '14';
+    const VERSION = '22';
+    const BUILD = '15';
     const ENGINE = 'renpy-' + BUILD + '.js';
     const GAME_ZIP = 'game-' + BUILD + '.zip';
     window.ddlcGameZip = GAME_ZIP;
@@ -232,8 +232,14 @@
         channel.port2.postMessage(0);
     }
 
+    // The menus have a background that never stops moving. On a phone, it's drawn
+    // half as often while nobody touches anything.
+    let touched = 0;
+    for (const n of ['pointerdown', 'pointermove', 'keydown']) window.addEventListener(n, () => { touched = performance.now(); }, { capture: true, passive: true });
+    const calm = () => fps > 30 && state > 0 && !!(state & (MAIN_MENU | IN_MENU)) && detected !== 'pc' && performance.now() - touched > 2000;
+
     function nextFrame(run) {
-        const step = 1000 / fps;
+        const step = 1000 / (calm() ? 30 : fps);
         const now = performance.now();
         frames++;
 
@@ -269,7 +275,12 @@
 
         // In case the browser doesn't show the page and stops drawing.
         const guard = setTimeout(go, step + 100);
-        requestAnimationFrame(tick);
+
+        // With 30 frames on a display with 120 Hz, there's nothing to do in most
+        // of its cycles, so don't even ask for them.
+        const rest = due - performance.now();
+        if (rest > 12) setTimeout(() => requestAnimationFrame(tick), rest - 6);
+        else requestAnimationFrame(tick);
     }
 
     let sleeper = null;
@@ -871,8 +882,32 @@
         return Promise.all(jobs);
     }
 
-    const epochReady = settings.get('ddlc_epoch', '') === EPOCH ? Promise.resolve()
-        : wipe(true).then(() => settings.set('ddlc_epoch', EPOCH));
+    // Changing this erases the save files of all games once on every device. The
+    // games themselves stay. The four pages of this site share it.
+    const RESET = '2026-12-25';
+
+    const resetReady = (async () => {
+        if (settings.get('ddlc_reset', '') === RESET) return;
+        // A browser that can't remember this would erase them every time.
+        settings.set('ddlc_reset', 'started');
+        if (settings.get('ddlc_reset', '') !== 'started') return;
+
+        const names = new Set(['.renpy', 'after-story', 'encore', 'fallenangel'].map((n) => '/home/web_user/' + n));
+        try { for (const d of await indexedDB.databases()) if (d.name.startsWith('/home/web_user/')) names.add(d.name); } catch (e) { /* Not in all browsers. */ }
+        try { for (const n of await caches.keys()) { const m = /^mod-(.+)-files$/.exec(n); if (m) names.add('/home/web_user/mod-' + m[1]); } } catch (e) { /* ignore */ }
+
+        await Promise.all([...names].map((n) => new Promise((resolve) => {
+            try {
+                const r = indexedDB.deleteDatabase(n);
+                r.onsuccess = r.onerror = r.onblocked = () => resolve();
+            } catch (e) { resolve(); }
+        })));
+        for (const k of ['ddlc_chr', 'ddlc_files']) settings.remove(k);
+        settings.set('ddlc_reset', RESET);
+    })().catch((e) => console.error(e));
+
+    const epochReady = resetReady.then(() => (settings.get('ddlc_epoch', '') === EPOCH ? null
+        : wipe(true).then(() => settings.set('ddlc_epoch', EPOCH))));
 
     // Settings of older versions of this page.
     for (const k of ['ddlc_fps', 'ddlc_saver', 'ddlc_quality', 'ddlc_instanttext']) settings.remove(k);
