@@ -13,7 +13,7 @@
 
     // The page, and the files of the engine it belongs to. The same numbers are in
     // service-worker.js and index.html.
-    const VERSION = '8';
+    const VERSION = '9';
     const BUILD = '4';
     const ENGINE = 'engine-' + BUILD + '.js';
     const GAME_ZIP = 'player-' + BUILD + '.zip';
@@ -667,6 +667,31 @@
 
     window.ddlcError = function (text) {
         $('errorText').textContent = text;
+        const copy = $('copyError');
+        copy.textContent = 'Copy error';
+        copy.onclick = async () => {
+            const value = $('errorText').textContent;
+            try {
+                if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('Clipboard API unavailable');
+                await navigator.clipboard.writeText(value);
+            } catch (e) {
+                const area = document.createElement('textarea');
+                area.value = value;
+                area.setAttribute('readonly', '');
+                area.style.position = 'fixed';
+                area.style.opacity = '0';
+                document.body.appendChild(area);
+                area.select();
+                const ok = document.execCommand('copy');
+                area.remove();
+                if (!ok) {
+                    copy.textContent = 'Copy failed';
+                    return;
+                }
+            }
+            copy.textContent = 'Copied!';
+            setTimeout(() => { if (copy.isConnected) copy.textContent = 'Copy error'; }, 1800);
+        };
         openPanel('errorPanel');
     };
 
