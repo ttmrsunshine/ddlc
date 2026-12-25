@@ -362,17 +362,46 @@
      * students at a high school.
      ***************************************************************************/// Words that belong to such scenes. A single one says nothing: DDLC and many mods
     // talk about difficult things.
-    const SCENES = [
-        [2, /\b(orgasm|ma(?:ke|king|de) love|had sex|having sex|(?:lost|lose|take) (?:my|our|her) virginity|condoms?|blow ?jobs?|half[- ]naked|(?:both|completely|fully) naked|naked bod(?:y|ies)|between her legs|her (?:bare|naked) (?:breasts?|chest|body)|nipples?)\b/gi],
-        [2, /\bunder(?:neath)? (?:her|my) (?:\w+ )?(?:shirt|skirt|pants|bra|panties|underwear|clothes)\b|\b(?:in|down)(?:to|side)? (?:her|my) (?:pants|panties|underwear)\b/gi],
-        [1, /\b(?:unbutton|unhook|unclasp|unzip|slid|slip|pull|tak|took|remov)\w* (?:off )?(?:of )?(?:her|my) (?:own )?(?:\w+ )?(?:bra|panties|underwear|shorts|skirt|shirt|pants|clothes|blouse|boxers)\b/gi],
-        [3, /\b(?:underneath my pants|unbutton\w* her shorts|sexually explicit|\bnsfw (?:scene|content|mode|toggle)|18\+ (?:scene|content))\b/gi],
-    ];
+    // A single generic word or clothing reference is never enough to block a mod.
+    // Require distinct, explicit signals in the same short passage, as in the main player.
+    const SCENES = {
+        act: /\b(?:orgasm\w*|ma(?:ke|king|de) love|had sex|having sex|have sex with|(?:lost|lose|take) (?:my|our|her) virginity|condoms?|blow ?jobs?|(?:both|completely|fully) naked|naked bod(?:y|ies))\b/gi,
+        touch: /\b(?:between her legs|her (?:bare|naked) (?:breasts?|chest|body)|nipples?|under(?:neath)? (?:her|my) (?:\w+ )?(?:bra|panties|underwear)|(?:in|down)(?:to|side)? (?:her|my) (?:pants|panties|underwear)|underneath (?:her|my) pants)\b/gi,
+        undress: /\b(?:unbutton|unhook|unclasp|unzip|slid|slip|pull|tak|took|remov)\w* (?:off )?(?:of )?(?:her|my) (?:own )?(?:\w+ )?(?:bra|panties|underwear|shorts|skirt|shirt|pants|clothes|blouse|boxers)\b/gi,
+    };
+    const INTIMATE = /\b(?:(?:unbutton|unhook|unclasp|unzip)\w* (?:off )?her|(?:slid|slip|pull|tak|took|remov)\w* (?:off )?(?:her|my) (?:own )?(?:\w+ )?(?:bra|panties|underwear|boxers))\b/gi;
+    const NEAR = 250;
 
     function tooSexual(texts) {
-        let points = 0;
-        for (const t of texts) for (const [n, words] of SCENES) points += n * (t.match(words) || []).length;
-        return points >= 4;
+        for (const t of texts) {
+            const hits = [];
+            for (const kind in SCENES) {
+                for (const m of t.matchAll(SCENES[kind])) {
+                    hits.push([m.index, kind, m[0].toLowerCase()]);
+                }
+            }
+
+            // Clothing/action matches can support a touch signal, but cannot
+            // count twice when the same phrase already matched undressing.
+            const undressRanges = [...t.matchAll(SCENES.undress)]
+                .map(m => [m.index, m.index + m[0].length]);
+            for (const m of t.matchAll(INTIMATE)) {
+                const end = m.index + m[0].length;
+                const duplicate = undressRanges.some(([a, b]) => m.index < b && end > a);
+                if (!duplicate) hits.push([m.index, 'touch', m[0].toLowerCase()]);
+            }
+
+            hits.sort((a, b) => a[0] - b[0]);
+            for (let i = 0; i < hits.length; i++) {
+                const kinds = { act: new Set(), touch: new Set(), undress: new Set() };
+                for (let j = i; j < hits.length && hits[j][0] - hits[i][0] < NEAR; j++) {
+                    kinds[hits[j][1]].add(hits[j][2]);
+                }
+                // Require all three independent contextual categories together.
+                if (kinds.act.size >= 1 && kinds.touch.size >= 1 && kinds.undress.size >= 1) return true;
+            }
+        }
+        return false;
     }
 
     // The text in a script. Those that have been translated by Ren'Py are packed.
