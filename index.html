@@ -15,9 +15,9 @@
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
-    <link rel="stylesheet" href="port.css?v=19">
-    <script src="importer.js?v=19" data-site="./"></script>
-    <script src="port.js?v=19"></script>
+    <link rel="stylesheet" href="port.css?v=20">
+    <script src="importer.js?v=20" data-site="./"></script>
+    <script src="port.js?v=20"></script>
 </head>
 
 <body>
@@ -46,11 +46,12 @@
     <div id="home" class="scroll">
         <main>
             <div class="apps">
-                <a class="app" href="#ddlc"><img src="icons/icon-192.png" alt=""><b>Doki Doki <br>Literature Club!</b></a>
-                <a class="app" href="afterstory/index.html" data-app="afterstory"><img src="afterstory/icons/icon-192.png" alt=""><b>Monika <br>After Story</b></a>
-                <a class="app" href="encore/index.html" data-app="encore"><img src="encore/icons/icon-192.png" alt=""><b>Doki Doki <br>Encore!</b></a>
-                <a class="app" id="addTile" href="#add"><span class="plus">+</span><b>Add <br>a mod</b></a>
+                <a class="app" id="ddlcTile" href="#ddlc" hidden><img src="icons/icon-192.png" alt=""><b>Doki Doki <br>Literature Club!</b></a>
+                <a class="app" hidden href="afterstory/index.html" data-app="afterstory"><img src="afterstory/icons/icon-192.png" alt=""><b>Monika <br>After Story</b></a>
+                <a class="app" hidden href="encore/index.html" data-app="encore"><img src="encore/icons/icon-192.png" alt=""><b>Doki Doki <br>Encore!</b></a>
+                <a class="app" id="addTile" href="#add"><span class="plus">+</span><b>Add <br>a game</b></a>
             </div>
+            <p id="empty" hidden>There are no games here yet. Tap <b>+</b> to add DDLC and its mods.</p>
             <p class="small">Unofficial, fan-made, non-commercial. Doki Doki Literature Club! belongs to Team Salvato, the mods to their makers. This site doesn't contain any of them: you bring your own files, and they stay on your device. The official game is free at <a href="https://ddlc.moe" target="_blank" rel="noopener">ddlc.moe</a>. Not for children (13+), see the <a href="https://ddlc.moe/warning.html" target="_blank" rel="noopener">content warnings</a>. <br>Are you the owner of something here, and want it changed or removed? Write to <a href="https://www.tiktok.com/@mrsunshine_original" target="_blank" rel="noopener">@mrsunshine_original</a> on TikTok, and it will be done.</p>
         </main>
     </div>
@@ -60,11 +61,11 @@
     <div id="add" class="scroll">
         <a class="back" href="#" data-do="home">&lsaquo; All games</a>
         <main>
-            <h1>Add a mod</h1>
+            <h1>Add a game</h1>
 
             <section id="needDDLC">
-                <h2>1. DDLC</h2>
-                <p>Mods need the pictures and the music of the game. Download it for free from <a href="https://ddlc.moe" target="_blank" rel="noopener">ddlc.moe</a> (the version for <b>Windows</b> or <b>Mac</b>), and choose the ZIP file here once.</p>
+                <h2>1. Doki Doki Literature Club!</h2>
+                <p>Mods need the game, too. Download it for free from <a href="https://ddlc.moe" target="_blank" rel="noopener">ddlc.moe</a> (the version for <b>Windows</b> or <b>Mac</b>), and choose the ZIP file here once.</p>
                 <button class="big" data-do="importDDLC">Choose the ZIP file of DDLC</button>
             </section>
             <p id="hasDDLC">&#10003; DDLC is on this device.</p>
@@ -75,6 +76,13 @@
                 <button class="big" data-do="importMod">Choose the ZIP file of a mod</button>
                 <p class="importText" role="status"></p>
                 <p class="iosHint" hidden><b>On an iPhone or iPad:</b> add this page to your Home Screen first, and choose the files there. The app has its own storage.</p>
+            </section>
+
+            <section id="free">
+                <h2>Without a ZIP file</h2>
+                <p>These mods are open source. Your browser downloads them from the pages of their makers. They need DDLC, too.</p>
+                <div class="freeMod"><span><b>Monika After Story</b><br>by the Monika After Story team</span><button data-do="addFree" data-free="afterstory">Add</button></div>
+                <div class="freeMod"><span><b>Doki Doki Encore!</b><br>by jkroth1987 and the Encore team</span><button data-do="addFree" data-free="encore">Add</button></div>
             </section>
 
             <section id="rules">

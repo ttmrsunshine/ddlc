@@ -21,8 +21,8 @@
 
 ## How to play
 
-1. Download DDLC from [ddlc.moe](https://ddlc.moe) (the version for Windows or Mac), tap *Doki Doki Literature Club!*
-   on Home and choose the ZIP file. This is only needed once.
+1. Download DDLC from [ddlc.moe](https://ddlc.moe) (the version for Windows or Mac), tap **+** on Home and
+   choose the ZIP file. This is only needed once.
 2. For a mod, tap **+** and choose its ZIP file (the version for PC), for example from
    [dokimods.me](https://dokimods.me/mods). The player finds the name and the logo by itself.
 3. Tap the game and choose **Mobile** or **PC**.
@@ -30,7 +30,8 @@
 *Monika After Story* by the [Monika After Story team](https://www.monikaafterstory.com) and *Doki Doki Encore* by
 jkroth1987 and the Encore team are open source. The browser downloads them from the repositories of their makers
 ([Monika After Story](https://github.com/Monika-After-Story/MonikaModDev),
-[Encore](https://github.com/jkroth1987/DDEncore)), so they don't need a ZIP file. They need DDLC, too.
+[Encore](https://github.com/jkroth1987/DDEncore)), so they don't need a ZIP file: tap **+** and then
+*Add*. They need DDLC, too.
 
 The ZIP files can be deleted after that. Everything is kept in the storage of the browser, so it's gone if the data of
 the browser is deleted. On an iPhone or iPad, add the page to the Home Screen first: the app has its own storage.

@@ -9,7 +9,7 @@
 
     // The page, and the files of the engine it belongs to. The same numbers are in
     // service-worker.js, and the first one is in index.html, too.
-    const VERSION = '19';
+    const VERSION = '20';
     const BUILD = '13';
     const ENGINE = 'renpy-' + BUILD + '.js';
     const GAME_ZIP = 'game-' + BUILD + '.zip';
@@ -1329,9 +1329,12 @@
         home: goHome,
         importDDLC: () => $('ddlcFile').click(),
         importMod: () => $('modFile').click(),
+        addFree: (b) => toggleFree(b.dataset.free),
         noticed: () => { settings.set('ddlc_notice', '1'); closePanels(); },
         reload: () => { leaving = true; location.reload(); },
     };
+
+    let toggleFree = null;
 
     document.addEventListener('DOMContentLoaded', () => {
         layout();
@@ -1353,6 +1356,8 @@
         const showBase = async () => {
             const there = await ddlcImport.base();
             document.documentElement.dataset.ddlc = there ? '1' : '0';
+            $('ddlcTile').hidden = !there;
+            showEmpty();
             if (there) saveEverything();
             return there;
         };
@@ -1372,7 +1377,35 @@
                 a.append(img, name);
                 $('addTile').before(a);
             }
+            showEmpty();
         };
+
+        const showEmpty = () => { $('empty').hidden = !!document.querySelector('.app:not(#addTile):not([hidden])'); };
+
+        // Two mods are open source, and downloaded from their makers. They're only on
+        // Home if somebody has added them.
+        const FREE = { afterstory: ['Monika After Story', /^(mas-app-|after-story-files$)/], encore: ['Doki Doki Encore!', /^encore-/] };
+        const added = (n) => settings.get('ddlc_added_' + n, '') === '1';
+        const showFree = () => {
+            for (const n in FREE) {
+                document.querySelector('.app[data-app="' + n + '"]').hidden = !added(n);
+                document.querySelector('[data-free="' + n + '"]').textContent = added(n) ? 'Remove' : 'Add';
+            }
+            showEmpty();
+        };
+        toggleFree = async (n) => {
+            if (added(n)) {
+                if (!await ask('Remove ' + FREE[n][0] + '?', 'Its files are deleted from this device. Your save files are kept.', 'Remove')) return;
+                settings.remove('ddlc_added_' + n);
+                for (const c of await caches.keys()) if (FREE[n][1].test(c)) await caches.delete(c);
+                showFree();
+            } else {
+                settings.set('ddlc_added_' + n, '1');
+                showFree();
+                goHome();
+            }
+        };
+        showFree();
 
         for (const el of document.querySelectorAll('.iosHint')) el.hidden = !isIOS || isStandalone();
         const importText = (text) => { for (const el of document.querySelectorAll('.importText')) el.textContent = text; };
@@ -1483,7 +1516,7 @@
             if (!b) return;
 
             if (b.tagName === 'A') e.preventDefault();
-            if (b.dataset.do) ACTIONS[b.dataset.do]();
+            if (b.dataset.do) ACTIONS[b.dataset.do](b);
             else if (b.dataset.act) gotoAct(Number(b.dataset.act));
             else if (b.dataset.graphics) {
                 if (b.dataset.graphics === currentPreset()) return;

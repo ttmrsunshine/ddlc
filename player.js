@@ -13,7 +13,7 @@
 
     // The page, and the files of the engine it belongs to. The same numbers are in
     // service-worker.js and index.html.
-    const VERSION = '19';
+    const VERSION = '20';
     const BUILD = '13';
     const ENGINE = 'renpy-' + BUILD + '.js';
     const GAME_ZIP = 'game-' + BUILD + '.zip';
@@ -1008,7 +1008,7 @@
         window.ddlcPython3 = !!mod.python3;
 
         baseFiles = await ddlcImport.basePack();
-        if (!baseFiles) throw new Error('DDLC is missing. Please add it on the page \u201cAdd a mod\u201d');
+        if (!baseFiles) throw new Error('DDLC is missing. Please add it on the page \u201cAdd a game\u201d');
 
         // Later, there's one file with all of it, ready to use.
         try {
