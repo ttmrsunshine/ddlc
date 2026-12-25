@@ -406,15 +406,15 @@
 
     // Returns why it can't be played, or null.
     function tooSexual(scripts) {
-        const count = (words) => scripts.reduce((n, [, t]) => n + (t.match(words) || []).length, 0);
-        const intimate = count(INTIMATE);
-        if (intimate >= 3 || (intimate && count(SCENES.touch))) return 'several places in its scripts';
-
         for (const [path, t] of scripts) {
             if (/(^|\/)(options|splash|screens|script)\.rpyc?$/.test(path) && SAYS_SO.test(t)) return 'the mod says so itself, in ' + base(path);
 
             const hits = [];
             for (const kind in SCENES) for (const m of t.matchAll(SCENES[kind])) hits.push([m.index, kind, m[0].toLowerCase()]);
+            // Intimate-apparel references are only supporting evidence. They must
+            // occur in the same local passage as other scene signals; repeated
+            // mentions scattered across unrelated scripts are not enough.
+            for (const m of t.matchAll(INTIMATE)) hits.push([m.index, 'touch', m[0].toLowerCase()]);
             hits.sort((a, b) => a[0] - b[0]);
 
             for (let i = 0; i < hits.length; i++) {
