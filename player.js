@@ -14,7 +14,10 @@
     // The page, and the files of the engine it belongs to. The same numbers are in
     // service-worker.js and index.html.
     const VERSION = '36';
-    const BUILD = '15';
+    const BUILD = '16';
+    // The first version that prepares the scripts like this one does. What it has
+    // prepared is still good, so nobody has to wait for that again.
+    const PREPARED = '15';
     const ENGINE = 'renpy-' + BUILD + '.js';
     const GAME_ZIP = 'game-' + BUILD + '.zip';
     window.ddlcGameZip = GAME_ZIP;
@@ -90,6 +93,7 @@
     Object.defineProperty(window, 'ddlcDevice', { get: currentDevice });
     Object.defineProperty(window, 'ddlcPreset', { get: currentPreset });
     window.ddlcLittleMemory = littleMemory;
+    window.ddlcPhone = detected !== 'pc'; // It runs on battery.
 
     function applyPreset() {
         const p = PRESETS[currentPreset()];
@@ -222,6 +226,8 @@
      *
      *      0        come back at once, after the browser had its turn
      *      FRAME    come back when the next frame is due
+     *      FRAME+1  the same, but it's only for text that's being typed
+     *      FRAME+2  the same, but it's only for something that never stops moving
      *      other    sleep, but wake up early when there's input or a timer
      ***************************************************************************/
 
@@ -246,8 +252,13 @@
     for (const n of ['pointerdown', 'pointermove', 'keydown']) window.addEventListener(n, () => { touched = performance.now(); }, { capture: true, passive: true });
     const calm = () => fps > 30 && state > 0 && !!(state & (MAIN_MENU | IN_MENU)) && detected !== 'pc' && performance.now() - touched > 2000;
 
-    function nextFrame(run) {
-        const step = 1000 / (calm() ? 30 : fps);
+    // Each frame draws the whole screen, so half of them is half of the energy.
+    // Typed text looks the same, and so does what moves in the background. (The
+    // engine only asks for this on phones and tablets.)
+    const half = (kind) => fps > 30 && kind > 0 && performance.now() - touched > (kind === 1 ? 150 : 2000);
+
+    function nextFrame(run, kind) {
+        const step = 1000 / (calm() || half(kind) ? 30 : fps);
         const now = performance.now();
         frames++;
 
@@ -294,7 +305,7 @@
     let sleeper = null;
 
     window.ddlcSleep = function (run, ms) {
-        if (ms >= FRAME) return nextFrame(run);
+        if (ms >= FRAME) return nextFrame(run, ms - FRAME);
         if (!(ms > 0)) return soon(run);
 
         // The timer can fire while an early wake-up is already on its way. The
@@ -887,7 +898,7 @@
                 if (!mod) throw new Error('its files are missing');
                 const site = {}, ddlc = {};
                 c.files.forEach((f, i) => { if (f.startsWith('game/')) ddlc[f.slice(5)] = [c.sizes[i], 1]; else site[f] = c.sizes[i]; });
-                return { source: MOD, original: 'game/', site, core: mod.core, remote: { ...ddlc, ...mod.remote }, lines: mod.lines, mod, id: BUILD + '-' + mod.id };
+                return { source: MOD, original: 'game/', site, core: mod.core, remote: { ...ddlc, ...mod.remote }, lines: mod.lines, mod, id: PREPARED + '-' + mod.id };
             });
             catalogPromise.catch(() => { catalogPromise = null; });
         }
