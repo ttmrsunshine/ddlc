@@ -63,6 +63,9 @@ Not every mod works.
 | **Medium** | 1920x1080, 60 fps |
 | **High (Original)** | every pixel your screen has, 60 fps |
 
+On phones and tablets, typed text and things that never stop moving in the background are drawn 30 times a second
+to save battery. Transitions and everything that moves once stay at 60 fps.
+
 ## Files
 
 | File | |
@@ -70,8 +73,8 @@ Not every mod works.
 | `index.html`, `port.css`, `port.js` | Home, the page for adding mods, and the page around DDLC |
 | `player.html`, `player.css`, `player.js` | the page around the mods |
 | `importer.js` | reads the ZIP files and Ren'Py's archives, and keeps what's inside in the browser |
-| `renpy-pre.js`, `engine-pre.js`, `renpy-15.js`, `renpy.wasm`, `renpy.data` | the Ren'Py engine for the web |
-| `game-15.zip` | the Python part of the engine, and what the player adds to the games |
+| `renpy-pre.js`, `engine-pre.js`, `renpy-16.js`, `renpy.wasm`, `renpy.data` | the Ren'Py engine for the web |
+| `game-16.zip` | the Python part of the engine, and what the player adds to the games |
 | `afterstory/` | the player for *Monika After Story* |
 | `service-worker.js`, `pwa_catalog.json` | playing without internet |
 | `src/` | the source of what was changed in the engine, and `build.py`, which puts it into the archive |

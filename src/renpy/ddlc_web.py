@@ -28,6 +28,9 @@ else:
 # The kind of device: "mobile" or "pc". Chosen by the player.
 device = "pc"
 
+# Is it really a phone or a tablet, whatever the player has chosen?
+phone = False
+
 # The graphics level: "low", "mid" or "high". Chosen by the player.
 preset = "high"
 
@@ -347,8 +350,8 @@ def arrow(trans, st, at):
 
     delay = ARROW[preset]
 
-    if delay and device == "mobile":
-        delay = max(delay, 1.0 / 20)
+    if delay and (phone or device == "mobile"):
+        delay = max(delay, 1.0 / 15)
 
     if delay is None:
         trans.alpha = 0.85
@@ -357,7 +360,7 @@ def arrow(trans, st, at):
 
     # Whoever takes longer than this is thinking, or has put the phone away. The
     # arrow stops where it's completely visible, and nothing is drawn any more.
-    if st >= (6.75 if device == "mobile" else 15.75):
+    if st >= (3.75 if phone or device == "mobile" else 15.75):
         trans.alpha = 1.0
         trans.xoffset = 0
         return None
@@ -376,7 +379,7 @@ def arrow(trans, st, at):
         trans.alpha = 1.0 - 0.5 * done
         trans.xoffset = -5.0 * done
 
-    if preset == "high" and device == "pc":
+    if preset == "high" and device == "pc" and not phone:
         return 0
 
     return delay
@@ -398,8 +401,10 @@ def whole_window(width, height):
 
 def quality():
     global preset
+    global phone
 
     preset = js_string("window.ddlcPreset")
+    phone = bool(js_string("window.ddlcPhone ? 1 : ''"))
 
     if preset not in PREDICT:
         preset = "high"

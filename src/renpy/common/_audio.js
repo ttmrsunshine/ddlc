@@ -32,7 +32,9 @@ const USE_FRAME_CB = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
 let channels = { };
 let next_chan_id = 0;
 
-let context = new AudioContext();
+// On phones and tablets, the browser may prepare more sound at once. Otherwise it
+// wakes up the processor hundreds of times each second for as long as there's music.
+let context = window.ddlcPhone ? new AudioContext({ latencyHint: 'playback' }) : new AudioContext();
 
 /**
  * Given a channel number, gets the channel object, creating a new channel

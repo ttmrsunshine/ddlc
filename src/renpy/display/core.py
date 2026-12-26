@@ -59,6 +59,76 @@ WEB_FRAME = 100001 # emscripten.sleep(WEB_FRAME): wait until the next frame is d
 if renpy.emscripten and not emscripten.run_script_int("window.ddlcSleep ? 1 : 0"):
     WEB_FRAME = 0 # Another page, which doesn't know about this.
 
+# Phones and tablets run on battery, and each frame draws the whole screen. So
+# the page is told what the next frame is for, and decides how long that can wait:
+WEB_TEXT = 1 # Only text that's being typed.
+WEB_AMBIENT = 2 # Something that never stops moving, like clouds or snow.
+
+web_phone = bool(renpy.emscripten and WEB_FRAME and emscripten.run_script_int("window.ddlcPhone ? 1 : 0"))
+
+
+def atl_repeats(raw):
+    """
+    Does this ATL block repeat, or does it move something once?
+    """
+
+    if isinstance(raw, renpy.atl.RawRepeat):
+        return True
+
+    parts = list(getattr(raw, "statements", None) or ())
+    parts.extend(getattr(raw, "blocks", None) or ())
+    parts.extend(i[1] for i in (getattr(raw, "choices", None) or ()))
+    parts.extend((getattr(raw, "handlers", None) or {}).values())
+
+    return any(atl_repeats(i) for i in parts)
+
+
+atl_cache = { }
+
+
+def web_frame_kind(interface):
+    """
+    What is the next frame for? Returns 0 if it should come as soon as possible:
+    transitions, and everything that moves once.
+    """
+
+    if interface.ongoing_transition or interface.mouse_move or renpy.display.video.playing():
+        return 0
+
+    soon = get_time() + .02
+    kind = 0
+
+    for when, d in renpy.display.render.redraw_queue:
+
+        if when > soon:
+            continue
+
+        if isinstance(d, renpy.text.text.Text):
+            kind = kind or WEB_TEXT
+            continue
+
+        if isinstance(d, renpy.display.transition.Transition):
+            return 0
+
+        if isinstance(d, renpy.display.motion.Transform):
+            atl = getattr(d, "atl", None)
+
+            if atl is None:
+                return 0
+
+            # The block is kept, so that its id stays its own.
+            known = atl_cache.get(id(atl))
+
+            if known is None:
+                known = atl_cache[id(atl)] = (atl, atl_repeats(atl))
+
+            if not known[1]:
+                return 0
+
+        kind = WEB_AMBIENT
+
+    return kind
+
 WEB_IDLE_REDRAW = 10.0 # When nothing changes, only redraw this often (seconds).
 
 web_last_yield = 0.0
@@ -2393,6 +2463,12 @@ class Interface(object):
         renpy.text.font.load_fonts()
 
         # Setup periodic event.
+        # The arrow at the end of a line looks the same with fewer frames.
+        if web_phone:
+            for k, v in renpy.ddlc_web.ARROW.items():
+                if v:
+                    renpy.ddlc_web.ARROW[k] = max(v, 1.0 / 15)
+
         pygame.time.set_timer(PERIODIC, PERIODIC_INTERVAL)
 
         # Don't grab the screen.
@@ -3061,7 +3137,7 @@ class Interface(object):
 
         if renpy.emscripten:
             global web_last_yield
-            emscripten.sleep(WEB_FRAME)
+            emscripten.sleep(WEB_FRAME + (web_frame_kind(self) if web_phone else 0))
             web_last_yield = time.time()
             self.web_tick()
 
