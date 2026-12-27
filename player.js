@@ -14,7 +14,7 @@
     // The page, and the files of the engine it belongs to. The same numbers are in
     // service-worker.js and index.html.
     const VERSION = '36';
-    const BUILD = '17';
+    const BUILD = '18';
     // The first version that prepares the scripts like this one does. What it has
     // prepared is still good, so nobody has to wait for that again.
     const PREPARED = '15';
@@ -226,7 +226,6 @@
      *
      *      0        come back at once, after the browser had its turn
      *      FRAME    come back when the next frame is due
-     *      FRAME+1  the same, but it's only for text that's being typed
      *      FRAME+2  the same, but it's only for something that never stops moving
      *      other    sleep, but wake up early when there's input or a timer
      ***************************************************************************/
@@ -234,7 +233,7 @@
     const FRAME = 100001; // The same as WEB_FRAME in renpy/display/core.py.
 
     let fps = 60;
-    let frames = 0;
+    let activeFrames = 0, activeTime = 0, lastFrame = 0; // For the frame rate display.
     let frameStart = 0;
 
     const channel = new MessageChannel();
@@ -250,17 +249,35 @@
     // half as often while nobody touches anything.
     let touched = 0;
     for (const n of ['pointerdown', 'pointermove', 'keydown']) window.addEventListener(n, () => { touched = performance.now(); }, { capture: true, passive: true });
-    const calm = () => fps > 30 && state > 0 && !!(state & (MAIN_MENU | IN_MENU)) && detected !== 'pc' && performance.now() - touched > 2000;
+    const calm = () => fps > 30 && state > 0 && !!(state & (MAIN_MENU | IN_MENU)) && detected !== 'pc' && performance.now() - touched > 15000;
 
-    // Each frame draws the whole screen, so half of them is half of the energy.
-    // Typed text looks the same, and so does what moves in the background. (The
-    // engine only asks for this on phones and tablets.)
-    const half = (kind) => fps > 30 && kind > 0 && performance.now() - touched > (kind === 1 ? 150 : 2000);
+    // Clouds that move less than half a pixel each time look the same with half of
+    // the frames. Everything else that never stops moving only gets fewer of them
+    // when the phone has been put away. (The engine only asks for this on phones and
+    // tablets.)
+    const half = (kind) => {
+        if (fps <= 30 || kind !== 2) return false;
+        const still = performance.now() - touched;
+        return still > 45000 || (still > 1000 && !!window.ddlcPaint && window.ddlcPaint.speed < 15);
+    };
+
+    // Some displays have 90 pictures each second. 60 don't fit into that evenly.
+    let period = 0, lastTick = 0;
+    const ticks = [];
+    function measure(time) {
+        ticks.push(time - lastTick);
+        lastTick = time;
+        if (ticks.length < 31) return;
+        period = ticks.sort((a, b) => a - b)[3]; // Some of them are missed when there is much to do.
+        ticks.length = 0;
+    }
 
     function nextFrame(run, kind) {
-        const step = 1000 / (calm() || half(kind) ? 30 : fps);
+        const slow = calm() || half(kind);
+        const step = slow ? 1000 / 30 : fps === 60 && period > 9.5 && period < 13.5 ? period : 1000 / fps;
         const now = performance.now();
-        frames++;
+        if (now - lastFrame < 100) { activeFrames++; activeTime += now - lastFrame; }
+        lastFrame = now;
 
         if (document.hidden) {
             setTimeout(run, 200);
@@ -286,8 +303,9 @@
             run();
         };
 
-        const tick = () => {
+        const tick = (time) => {
             if (done) return;
+            measure(time);
             if (performance.now() >= due) go();
             else requestAnimationFrame(tick);
         };
@@ -1557,13 +1575,13 @@
             el.hidden = true;
             return;
         }
-        let last = frames;
+        activeFrames = activeTime = 0;
         el.hidden = false;
         el.textContent = '…';
         fpsTimer = setInterval(() => {
-            const n = frames - last;
-            last = frames;
-            el.textContent = n > 2 ? n + ' fps' : 'idle';
+            // Only the time in which the game draws something. In between, it sleeps.
+            el.textContent = activeFrames > 2 ? Math.round(1000 * activeFrames / activeTime) + ' fps' : 'idle';
+            activeFrames = activeTime = 0;
         }, 1000);
     }
 

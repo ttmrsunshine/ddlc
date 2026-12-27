@@ -28,7 +28,8 @@ function ddlcPaint(table, glue) {
     const ONE = 1, NO_ALPHA = 771, ARRAY = 34962, ELEMENTS = 34963, TEXTURE = 3553, SCISSOR = 3089;
     const FB = 36160, READ_FB = 36008, DRAW_FB = 36009, UNITS = 16;
 
-    const stats = { frames: 0, same: 0, part: 0, copied: 0, full: 0, share: 0 };
+    // speed: how fast things move, in pixels for each second. Infinity if it's more than that.
+    const stats = { frames: 0, same: 0, part: 0, copied: 0, full: 0, share: 0, arrows: 0, speed: Infinity };
     window.ddlcPaint = stats;
 
     let gl = null;
@@ -208,42 +209,52 @@ function ddlcPaint(table, glue) {
 
     // If something has moved less than that, it stays where it was. It's always
     // compared to where it really should be, so it never gets further away.
+    let shift = 0; // How far it has moved. -1 if that's not the only difference.
     function snap(a, x, b, y) {
+        shift = -1;
         const k = x.program.ddlc, t = k.transform;
         if (t < 0 || !k.flat || x.x0 < -1e8 || y.x0 < -1e8 || x.un !== y.un || x.vn !== y.vn || x.count !== y.count) return;
         const p = x.u + t, q = y.u + t;
         let same = true;
         for (let i = 0; i < 16; i++) if (a.u[p + i] !== b.u[q + i]) { same = false; break; }
-        if (same) return;
+        if (same) { shift = 0; return; }
         // Only for things that are moved, not turned or tilted, with all corners at the same depth.
         for (const i of [2, 3, 6, 7, 10, 11, 14, 15]) if (a.u[p + i] !== b.u[q + i]) return;
         if (a.u[p + 3] || a.u[p + 7] || a.u[p + 11] || a.u[p + 15] !== 1) return;
         const v = x.at.indexOf(k.position), from = v % 3 === 0 ? x.at[v + 2] : -1, size = x.at[v + 1];
         if (from < 0) return;
+        let most = 0;
         const u = a.u, w = b.u, n = NEAR * 2, W = b.port[2], H = b.port[3];
         for (let i = from, e = from + (x.at.length > v + 3 ? x.at[v + 5] - from : x.v + x.vn - from); i + 1 < e; i += size) {
             const X = a.v[i], Y = a.v[i + 1], Z = size > 2 ? a.v[i + 2] : 0;
-            if (Math.abs(((u[p] - w[q]) * X + (u[p + 4] - w[q + 4]) * Y + (u[p + 8] - w[q + 8]) * Z + u[p + 12] - w[q + 12]) * W) > n) return;
-            if (Math.abs(((u[p + 1] - w[q + 1]) * X + (u[p + 5] - w[q + 5]) * Y + (u[p + 9] - w[q + 9]) * Z + u[p + 13] - w[q + 13]) * H) > n) return;
+            most = Math.max(most, Math.abs(((u[p] - w[q]) * X + (u[p + 4] - w[q + 4]) * Y + (u[p + 8] - w[q + 8]) * Z + u[p + 12] - w[q + 12]) * W),
+                Math.abs(((u[p + 1] - w[q + 1]) * X + (u[p + 5] - w[q + 5]) * Y + (u[p + 9] - w[q + 9]) * Z + u[p + 13] - w[q + 13]) * H));
         }
+        shift = most / 2;
+        if (most > n) return;
         for (let i = 0; i < 16; i++) w[q + i] = u[p + i];
         y.x0 = x.x0; y.y0 = x.y0; y.x1 = x.x1; y.y1 = x.y1;
     }
 
     function sameDraw(a, x, b, y) {
+        shift = -1;
         if (x.program !== y.program || x.count !== y.count || x.vn !== y.vn || x.un !== y.un || x.blend !== y.blend || x.tex.length !== y.tex.length || x.at.length !== y.at.length) return false;
         for (let i = 0; i < x.tex.length; i++) if (x.tex[i] !== y.tex[i] || x.ver[i] !== y.ver[i]) return false;
         if (x.func !== y.func) for (let i = 0; i < 6; i++) if (x.func[i] !== y.func[i]) return false;
         snap(a, x, b, y);
-        for (let i = 0; i < x.un; i++) if (a.u[x.u + i] !== b.u[y.u + i]) return false;
+        const far = shift, t = x.program.ddlc.transform;
+        shift = -1;
+        let same = true;
+        for (let i = 0; i < x.un; i++) if (a.u[x.u + i] !== b.u[y.u + i]) { if (far < 0 || i < t || i >= t + 16) return false; same = false; }
         for (let i = 0; i < x.vn; i++) if (a.v[x.v + i] !== b.v[y.v + i]) return false;
         for (let i = 0; i < x.count; i++) if (a.i[x.i + i] !== b.i[y.i + i]) return false;
         for (let i = 0; i < x.at.length; i += 3) if (x.at[i] !== y.at[i] || x.at[i + 1] !== y.at[i + 1] || x.at[i + 2] - x.v !== y.at[i + 2] - y.v) return false;
-        return true;
+        shift = far;
+        return same;
     }
 
     // Draws the notes. With a box, only what touches it.
-    function draw(o, box) {
+    function draw(o, box, only) {
         if (!o.n) return;
         gl.bindVertexArray(vao);
         gl.bindBuffer(ARRAY, vbo);
@@ -251,7 +262,8 @@ function ddlcPaint(table, glue) {
         gl.bindBuffer(ELEMENTS, ibo);
         gl.bufferData(ELEMENTS, o.i, gl.STREAM_DRAW, 0, o.in);
 
-        for (let k = o === single ? 0 : box ? bottom(o, box[0], box[1], box[2], box[3]) : bottom(o, 0, 0, o.w, o.h); k < o.n; k++) {
+        for (let k = o === single || only !== undefined ? 0 : box ? bottom(o, box[0], box[1], box[2], box[3]) : bottom(o, 0, 0, o.w, o.h); k < o.n; k++) {
+            if (only !== undefined && k !== only) continue;
             const d = o.draws[k];
             if (box && (d.x1 <= box[0] || d.y1 <= box[1] || d.x0 >= box[2] || d.y0 >= box[3])) continue;
             setProgram(d.program);
@@ -408,15 +420,17 @@ function ddlcPaint(table, glue) {
 
     // The part of the screen that's different from the last frame. null if it's all of it.
     const box = [0, 0, 0, 0], same = [];
+    let moved = 0;
     function difference() {
         const a = before, b = now;
+        moved = Infinity;
         if (!a.valid || a.w !== b.w || a.h !== b.h) return null;
         for (let i = 0; i < 4; i++) if (a.port[i] !== b.port[i] || a.clear[i] !== b.clear[i]) return null;
 
         let first = 0;
         const least = Math.min(a.n, b.n);
         while (first < least && sameDraw(a, a.draws[first], b, b.draws[first])) first++;
-        if (first === a.n && first === b.n) { box[0] = box[1] = box[2] = box[3] = 0; return box; }
+        if (first === a.n && first === b.n) { box[0] = box[1] = box[2] = box[3] = 0; moved = 0; return box; }
         let last = 0;
         while (last < least - first && sameDraw(a, a.draws[a.n - 1 - last], b, b.draws[b.n - 1 - last])) last++;
 
@@ -437,7 +451,10 @@ function ddlcPaint(table, glue) {
         // In the middle, most of it can still be the same, if as much is drawn as before.
         const pairs = a.n === b.n;
         same.length = 0;
-        if (pairs) for (let i = first; i < b.n - last; i++) same[i] = sameDraw(a, a.draws[i], b, b.draws[i]);
+        if (pairs) {
+            moved = 0;
+            for (let i = first; i < b.n - last; i++) { same[i] = sameDraw(a, a.draws[i], b, b.draws[i]); if (!same[i]) moved = Math.max(moved, shift < 0 ? Infinity : shift); }
+        }
         for (let i = first; i < b.n - last; i++) if (!same[i]) add(b.draws[i], pairs ? a.draws[i] : b.draws[i], i + 1);
         if (!pairs) for (let i = first; i < a.n - last; i++) add(a.draws[i], a.draws[i], b.n - last);
         box[0] = Math.max(0, box[0]); box[1] = Math.max(0, box[1]); box[2] = Math.min(b.w, box[2]); box[3] = Math.min(b.h, box[3]);
@@ -449,9 +466,13 @@ function ddlcPaint(table, glue) {
         if (!recording) return;
         recording = false;
         const w = now.w, h = now.h;
+        findArrow();
+        const time = performance.now();
         const d = dirty || document.hidden ? null : difference();
         now.valid = true;
         stats.frames++;
+        stats.speed = d ? moved * 1000 / Math.max(1, time - finished) : Infinity;
+        finished = time;
         skipped = false;
 
         if (d && d[2] === 0) {
@@ -463,13 +484,7 @@ function ddlcPaint(table, glue) {
             small = share < .5 ? small + 1 : 0;
 
             if (works && small && copyGood) {
-                gl.bindFramebuffer(FB, copy.f);
-                gl.enable(SCISSOR);
-                gl.scissor(d[0], d[1], d[2] - d[0], d[3] - d[1]);
-                setPort(now.port); setClear(now.clear);
-                gl.clear(COLOR);
-                draw(now, d);
-                gl.disable(SCISSOR);
+                drawPart(now, d);
                 if (!show(w, h)) drawFull(now);
                 stats.part++;
             } else if (works && small > 1 && makeCopy(w, h)) {
@@ -488,6 +503,196 @@ function ddlcPaint(table, glue) {
         dirty = false;
         const t = before; before = now; now = t;
         settle();
+        moveArrow();
+    }
+
+    /***************************************************************************
+     * The little arrow at the end of a line. The engine only says that it's there.
+     * It's moved from here, so the engine can sleep while somebody is reading.
+     *
+     * If nothing is in front of it, it even gets its own little canvas on top of the
+     * game. Otherwise the browser would have to show the whole screen again each time.
+     ***************************************************************************/
+
+    const MARK = Math.fround(0.987654321); // The engine draws it with this alpha.
+    let arrow = null, arrowAt = -1, arrowX = 0, arrowTimer = 0, arrowLast = 0;
+    let finished = 0;
+
+    // The same movement as in the original.
+    function pose(st = (performance.now() - arrow.start) / 1000) {
+        if (st >= arrow.end) return [1, 0];
+        const t = st % 1.5;
+        if (t < .75) { const x = 1 - Math.cos(t / .75 * Math.PI / 2), from = st >= 1.5 ? .5 : 0; return [from + (1 - from) * x, 5 * x - 5]; }
+        const x = Math.cos((1 - (t - .75) / .75) * Math.PI / 2);
+        return [1 - .5 * x, -5 * x];
+    }
+
+    function alphaOf(p) {
+        const a = p.ddlc;
+        if (a.alpha === undefined) { a.alpha = -1; for (const s of a.list) if (s.kind === 1 && p.uniformArrayNamesById[s.id] === 'u_renpy_alpha') a.alpha = s.at; }
+        return a.alpha;
+    }
+
+    let paper = null, paperKey = '', paperScale = 1, onPaper = false;
+
+    function hidePaper() {
+        if (onPaper) { paper.style.visibility = 'hidden'; if (moving) moving.cancel(); moving = null; }
+        onPaper = false;
+    }
+
+    window.addEventListener('resize', hidePaper);
+
+    // Puts it onto its own canvas. False if that's not possible.
+    function toPaper(o, i) {
+        const d = o.draws[i], P = o.port, a = d.program.ddlc, q = d.u + a.transform, game = glue.canvas(), css = parseFloat(game.style.width);
+        const x = d.x0, y = d.y0, w = d.x1 - x, h = d.y1 - y;
+        if (!(css > 0) || !game.parentNode || w < 1 || h < 1 || w > 400 || h > 400 || x < 0 || y < 0 || d.x1 > o.w || d.y1 > o.h || d.tex.length !== 1 || !d.tex[0] || !d.blend) return false;
+        const f = d.func;
+        if (f[0] !== ONE || f[1] !== NO_ALPHA || f[2] !== ONE || f[3] !== NO_ALPHA || f[4] !== ADD || f[5] !== ADD) return false;
+        const room = Math.ceil(5 * arrow.scale * P[2] / 2) + 1;
+        for (let k = i + 1; k < o.n; k++) { const e = o.draws[k]; if (e.x0 < d.x1 && e.x1 > x - room && e.y0 < d.y1 && e.y1 > y) return false; }
+
+        const part = (v) => (v - Math.floor(v)).toFixed(3);
+        const t = d.tex[0];
+        if (!t.ddlcId) t.ddlcId = ++papers;
+        const key = [t.ddlcId, t.ddlcVersion | 0, w, h, o.u[q], o.u[q + 5], part((o.u[q + 12] + 1) / 2 * P[2] + P[0]), part((o.u[q + 13] + 1) / 2 * P[3] + P[1]), d.vn].join();
+
+        if (!paper) {
+            paper = document.createElement('canvas');
+            paper.setAttribute('aria-hidden', 'true');
+            paper.style.cssText = 'position:absolute;display:block;pointer-events:none;visibility:hidden;will-change:transform,opacity';
+        }
+        if (paper.parentNode !== game.parentNode) game.after(paper);
+
+        if (key !== paperKey) {
+            const tex = gl.createTexture(), into = gl.createFramebuffer(), data = new Uint8Array(w * h * 4);
+            setTexture(0, tex);
+            gl.texStorage2D(TEXTURE, 1, gl.RGBA8, w, h);
+            gl.bindFramebuffer(FB, into);
+            gl.framebufferTexture2D(FB, 36064, TEXTURE, tex, 0);
+            setPort([P[0] - x, P[1] - y, P[2], P[3]]); setClear([0, 0, 0, 0]);
+            gl.clear(COLOR);
+            o.u[d.u + a.alpha] = 1;
+            draw(o, null, i);
+            gl.readPixels(0, 0, w, h, 6408, 5121, data);
+            gl.bindFramebuffer(FB, fb);
+            gl.deleteFramebuffer(into); gl.deleteTexture(tex); has.tex[0] = null;
+            setTexture(0, null);
+
+            paper.width = w; paper.height = h;
+            const c = paper.getContext('2d'), image = c.createImageData(w, h);
+            for (let j = 0; j < h; j++) for (let k = 0; k < w; k++) {
+                const from = ((h - 1 - j) * w + k) * 4, to = (j * w + k) * 4, alpha = data[from + 3];
+                for (let n = 0; n < 3; n++) image.data[to + n] = alpha ? Math.min(255, Math.round(data[from + n] * 255 / alpha)) : 0;
+                image.data[to + 3] = alpha;
+            }
+            c.putImageData(image, 0, 0);
+            paperKey = key;
+        }
+
+        // The game's canvas doesn't have it any more.
+        o.u[d.u + a.alpha] = 0;
+        const size = css / o.w;
+        paperScale = arrow.scale * P[2] / 2 * size;
+        paper.style.width = w * size + 'px'; paper.style.height = h * size + 'px';
+        paper.style.left = parseFloat(game.style.left || 0) + x * size + 'px';
+        paper.style.top = parseFloat(game.style.top || 0) + (o.h - d.y1) * size + 'px';
+        movePaper();
+        paper.style.visibility = '';
+        return true;
+    }
+
+    // The browser can move it without any help. It only has to know the way once.
+    let papers = 0, moving = null;
+    function movePaper() {
+        if (moving) moving.cancel();
+        const way = [], steps = Math.round(arrow.end / .075);
+        for (let i = 0; i <= steps; i++) {
+            const [alpha, x] = pose(arrow.end * i / steps);
+            way.push({ opacity: alpha, transform: 'translateX(' + (x * paperScale).toFixed(3) + 'px)' });
+        }
+        moving = paper.animate(way, { duration: arrow.end * 1000, fill: 'both' });
+        moving.currentTime = performance.now() - arrow.start;
+    }
+
+    function putArrow(o) {
+        const d = o.draws[arrowAt], a = d.program.ddlc, [alpha, x] = pose();
+        o.u[d.u + a.alpha] = alpha;
+        o.u[d.u + a.transform + 12] = arrowX + x * arrow.scale;
+    }
+
+    function findArrow() {
+        const was = onPaper;
+        onPaper = false;
+        lookForArrow();
+        if (was && !onPaper) { onPaper = true; hidePaper(); }
+    }
+
+    function lookForArrow() {
+        arrowAt = -1;
+        if (!arrow) return;
+        for (let i = now.n - 1; i >= 0; i--) {
+            const d = now.draws[i], at = alphaOf(d.program);
+            if (at < 0 || now.u[d.u + at] !== MARK) continue;
+            const t = d.program.ddlc.transform;
+            if (t < 0 || d.x0 < -1e8) return;
+            arrowAt = i;
+            arrowX = now.u[d.u + t + 12];
+            if (toPaper(now, i)) { onPaper = true; return; }
+            // All of the places where it can be.
+            d.x0 -= Math.ceil(5 * arrow.scale * now.port[2] / 2) + 1;
+            putArrow(now);
+            return;
+        }
+    }
+
+    function moveArrow() {
+        if (arrowAt < 0 || arrowTimer || arrow.done || onPaper) return;
+        arrowTimer = setTimeout(() => { arrowTimer = requestAnimationFrame(arrowFrame); }, 8);
+    }
+
+    function arrowFrame(time) {
+        arrowTimer = 0;
+        if (off || recording || onPaper || arrowAt < 0 || !before.valid || gl !== glue.context() || gl.isContextLost()) return;
+        const o = before, w = o.w, h = o.h;
+        if (w !== gl.drawingBufferWidth || h !== gl.drawingBufferHeight) return;
+        const ready = time - arrowLast > 13.5;
+        const last = performance.now() - arrow.start >= arrow.end * 1000;
+        if (!ready && !last) { arrowTimer = requestAnimationFrame(arrowFrame); return; }
+        arrowLast = time;
+        try {
+            const d = o.draws[arrowAt];
+            putArrow(o);
+            if (works && copyGood) {
+                const x0 = Math.max(0, d.x0), y0 = Math.max(0, d.y0), x1 = Math.min(w, d.x1), y1 = Math.min(h, d.y1);
+                if (x0 < x1 && y0 < y1) { drawPart(o, [x0, y0, x1, y1]); if (!show(w, h)) drawFull(o); }
+            } else if (works && makeCopy(w, h)) {
+                gl.bindFramebuffer(FB, copy.f);
+                drawFull(o);
+                copyGood = true;
+                if (!show(w, h)) drawFull(o);
+            } else {
+                drawFull(o);
+            }
+            skipped = false;
+            if (last) arrow.done = true;
+            stats.arrows++;
+            settle();
+        } catch (e) { giveUp(e); return; }
+        moveArrow();
+    }
+
+    // Called by the engine: for how long it has been there, when it stops, and the size of a pixel.
+    stats.arrow = (st, end, scale) => { arrow = { start: performance.now() - st * 1000, end, scale, done: false, tries: 0 }; };
+
+    function drawPart(o, d) {
+        gl.bindFramebuffer(FB, copy.f);
+        gl.enable(SCISSOR);
+        gl.scissor(d[0], d[1], d[2] - d[0], d[3] - d[1]);
+        setPort(o.port); setClear(o.clear);
+        gl.clear(COLOR);
+        draw(o, d);
+        gl.disable(SCISSOR);
     }
 
     // Something that isn't known here comes in the middle of a frame.
@@ -498,6 +703,26 @@ function ddlcPaint(table, glue) {
         drawFull(now);
         now.valid = before.valid = false;
         settle();
+        retry();
+    }
+
+    // The engine loads a picture in the middle of a frame, so that ends too early, and
+    // the rest of it is drawn right away.
+    function stray() {
+        if (skipped && before.valid) { drawFull(before); settle(); }
+        skipped = false;
+        before.valid = copyGood = false;
+        small = 0;
+        retry();
+    }
+
+    // There are no notes of this frame, so the arrow needs another one.
+    function retry() {
+        arrowAt = -1;
+        hidePaper();
+        if (!arrow || arrow.done || arrow.tries > 2) return;
+        arrow.tries++;
+        setTimeout(() => { if (window.ddlcRedraw) window.ddlcRedraw(); }, 30);
     }
 
     /***************************************************************************
@@ -546,6 +771,8 @@ function ddlcPaint(table, glue) {
         console.warn('paint', e);
         if (off) return;
         off = true;
+        stats.speed = Infinity;
+        hidePaper();
         stats.off = String(e);
         try {
             const unfinished = recording;
@@ -621,6 +848,7 @@ function ddlcPaint(table, glue) {
             if (!count) return;
             if (mode === TRIANGLES && type === USHORT && !(indices & 1) && plain() && attributes.every((t) => !t || !t.on || t.good)) {
                 if (recording) return note(now, count, indices);
+                if (!fb) stray();
                 start(single); note(single, count, indices); draw(single, null); settle();
                 const t = want.tex[0], P = want.port;
                 loaded = fb && !aimed && want.program.ddlcLoad && t && t.ddlcHoles && !P[0] && !P[1] && P[2] === t.ddlcSize[0] && P[3] === t.ddlcSize[1] ? t : null;
