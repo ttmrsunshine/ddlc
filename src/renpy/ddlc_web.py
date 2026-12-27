@@ -351,7 +351,7 @@ def arrow(trans, st, at):
     delay = ARROW[preset]
 
     if delay and (phone or device == "mobile"):
-        delay = max(delay, 1.0 / 15)
+        delay = max(delay, 1.0 / 20)
 
     if delay is None:
         trans.alpha = 0.85

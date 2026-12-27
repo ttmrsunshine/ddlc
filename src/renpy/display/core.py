@@ -61,7 +61,6 @@ if renpy.emscripten and not emscripten.run_script_int("window.ddlcSleep ? 1 : 0"
 
 # Phones and tablets run on battery, and each frame draws the whole screen. So
 # the page is told what the next frame is for, and decides how long that can wait:
-WEB_TEXT = 1 # Only text that's being typed.
 WEB_AMBIENT = 2 # Something that never stops moving, like clouds or snow.
 
 web_phone = bool(renpy.emscripten and WEB_FRAME and emscripten.run_script_int("window.ddlcPhone ? 1 : 0"))
@@ -86,6 +85,51 @@ def atl_repeats(raw):
 atl_cache = { }
 
 
+old_arrow = None
+
+
+def web_arrow(trans, st, at):
+    """
+    The little arrow at the end of a line. The page moves it (see src/engine/paint.js),
+    so nothing has to be done here for as long as somebody is reading.
+    """
+
+    web = renpy.ddlc_web
+
+    if web.ARROW[web.preset] is None or not emscripten.run_script_int("window.ddlcPaint && ddlcPaint.arrow && !ddlcPaint.off ? 1 : 0"):
+        return old_arrow(trans, st, at)
+
+    end = 3.75 if web_phone or web.device == "mobile" else 15.75
+
+    trans.xoffset = 0
+
+    if st >= end:
+        trans.alpha = 1.0
+        return None
+
+    emscripten.run_script("ddlcPaint.arrow({:f}, {:f}, {:.12f})".format(st, end, 2.0 / renpy.config.screen_width))
+
+    # This is how it's found.
+    trans.alpha = 0.987654321
+
+    return None
+
+
+def use_web_arrow():
+    global old_arrow
+
+    if old_arrow is not None:
+        return
+
+    old_arrow = renpy.ddlc_web.arrow
+    renpy.ddlc_web.arrow = web_arrow
+
+    image = renpy.display.image.images.get(("ctc",), None)
+
+    if getattr(image, "function", None) is old_arrow:
+        image.function = web_arrow
+
+
 def web_frame_kind(interface):
     """
     What is the next frame for? Returns 0 if it should come as soon as possible:
@@ -104,8 +148,7 @@ def web_frame_kind(interface):
             continue
 
         if isinstance(d, renpy.text.text.Text):
-            kind = kind or WEB_TEXT
-            continue
+            return 0
 
         if isinstance(d, renpy.display.transition.Transition):
             return 0
@@ -2463,11 +2506,9 @@ class Interface(object):
         renpy.text.font.load_fonts()
 
         # Setup periodic event.
-        # The arrow at the end of a line looks the same with fewer frames.
-        if web_phone:
-            for k, v in renpy.ddlc_web.ARROW.items():
-                if v:
-                    renpy.ddlc_web.ARROW[k] = max(v, 1.0 / 15)
+        # The arrow at the end of a line is moved by the page.
+        if renpy.emscripten:
+            use_web_arrow()
 
         pygame.time.set_timer(PERIODIC, PERIODIC_INTERVAL)
 
