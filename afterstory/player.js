@@ -13,8 +13,8 @@
 
     // The page, and the files of the engine it belongs to. The same numbers are in
     // service-worker.js and index.html.
-    const VERSION = '11';
-    const BUILD = '5';
+    const VERSION = '12';
+    const BUILD = '6';
     const ENGINE = 'engine-' + BUILD + '.js';
     const GAME_ZIP = 'player-' + BUILD + '.zip';
     window.ddlcGameZip = GAME_ZIP;
@@ -344,6 +344,7 @@
     function redraw() {
         if (running()) python('renpy.display.interface.force_redraw = True\nresult = 1').catch(() => { });
     }
+    window.ddlcRedraw = redraw;
 
     window.ddlcState = function (s) {
         state = s;

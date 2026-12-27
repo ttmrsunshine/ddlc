@@ -14,7 +14,7 @@
     // The page, and the files of the engine it belongs to. The same numbers are in
     // service-worker.js and index.html.
     const VERSION = '36';
-    const BUILD = '16';
+    const BUILD = '17';
     // The first version that prepares the scripts like this one does. What it has
     // prepared is still good, so nobody has to wait for that again.
     const PREPARED = '15';
@@ -351,6 +351,7 @@
     function redraw() {
         if (running()) python('renpy.display.interface.force_redraw = True\nresult = 1').catch(() => { });
     }
+    window.ddlcRedraw = redraw;
 
     window.ddlcState = function (s) {
         state = s;
